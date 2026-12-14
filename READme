@@ -1,0 +1,27 @@
+# SkillSwap — Peer Skill Exchange & Time-Credit Platform
+
+**SkillSwap** is a peer-to-peer campus skill exchange web application built around a fair **1 Hour Teach = 1 Hour Learn** time-credit economy. Every member starts with **10 time credits**, books live 1-on-1 or peer workshops, and earns credits back by mentoring others—with zero monetary transactions.
+
+## ✨ Key Features
+
+- **Skill Marketplace:** Browse, search, filter (by category & difficulty level), and sort peer skill offers with real-time slot availability and personalized recommendations.
+- **Reconciled Credit Wallet & Ledger:** Single-source-of-truth balance calculation (`10 Starting Credits + Net Ledger Entries`) with full transaction history (Bookings, Refunds, Mentor Earnings).
+- **Smart Booking & Cancellation Engine:**
+  - Enforces self-booking prevention, duplicate/past-slot blocks, credit balance checks, max **3 active bookings** per learner, and **time-overlap detection** across both learner and mentor schedules.
+  - **2-Hour Refund Rule:** 100% credit refund if cancelled ≥ 2 hours before start time; 50% (rounded down) within 2 hours.
+- **My Sessions & Mentor Desk:** Manage upcoming/completed sessions, submit 1–5 star ratings after session completion, publish new 30/60-minute workshops within a 7-day window, and switch or add members seamlessly.
+- **Built-in Live Workshop Room (WebRTC):** Attend or host sessions directly inside the browser with live camera/mic controls, permission-based screen sharing, screen pinning/spotlight mode, live chat, and shared session notes.
+- **Interactive 3D & Glassmorphic UI:** Features a draggable Three.js 3D Skill Core, animated multi-color orbital lighting, 3D tilt cards, dark/light mode toggle, and `localStorage` persistence with one-click demo reset.
+
+## 🛠️ Tech Stack
+
+- **Frontend:** HTML5, CSS3 (3D Transforms & Glassmorphism), Vanilla JavaScript (ES6+)
+- **3D Graphics & Media:** Three.js & WebRTC (`getUserMedia` / `getDisplayMedia`)
+- **Storage:** Browser `localStorage` (zero backend or build dependencies)
+
+## 🚀 Getting Started
+
+1. Clone the repository:
+   ```bash
+   git clone [https://github.com/](https://github.com/)<your-username>/skillswap.git
+

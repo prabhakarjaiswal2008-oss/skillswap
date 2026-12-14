@@ -1,0 +1,2881 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkillSwap — 3D Peer Skill Exchange & Time-Credit Platform</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Space Grotesk', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              400: '#60a5fa',
+              500: '#3b82f6',
+              600: '#2563eb',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* 3D Perspective & Depth System */
+    body {
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    .scene-perspective {
+      perspective: 1200px;
+    }
+
+    /* Animated 3D Mesh Background */
+    .bg-3d-mesh {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .grid-3d-floor {
+      position: absolute;
+      inset: -40%;
+      background-image:
+        linear-gradient(to right, rgba(99, 102, 241, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(99, 102, 241, 0.14) 1px, transparent 1px);
+      background-size: 56px 56px;
+      transform: perspective(700px) rotateX(62deg) translateY(120px);
+      mask-image: radial-gradient(ellipse at center, black 25%, transparent 72%);
+      -webkit-mask-image: radial-gradient(ellipse at center, black 25%, transparent 72%);
+      animation: gridDrift 18s linear infinite;
+    }
+    @keyframes gridDrift {
+      0% { background-position: 0 0; }
+      100% { background-position: 0 56px; }
+    }
+    .orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(80px);
+      opacity: 0.45;
+      animation: floatOrb 14s ease-in-out infinite alternate;
+    }
+    .orb-1 {
+      width: 420px;
+      height: 420px;
+      top: -100px;
+      left: -80px;
+      background: radial-gradient(circle, #3b82f6, #8b5cf6);
+    }
+    .orb-2 {
+      width: 380px;
+      height: 380px;
+      bottom: -90px;
+      right: -60px;
+      background: radial-gradient(circle, #06b6d4, #6366f1);
+      animation-delay: -5s;
+    }
+    .orb-3 {
+      width: 280px;
+      height: 280px;
+      top: 40%;
+      left: 55%;
+      background: radial-gradient(circle, #ec4899, #8b5cf6);
+      opacity: 0.22;
+      animation-delay: -9s;
+    }
+    @keyframes floatOrb {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      100% { transform: translate3d(35px, -30px, 40px) scale(1.08); }
+    }
+
+    /* 3D Glass Card with Dynamic Tilt */
+    .card-3d {
+      position: relative;
+      overflow: hidden;
+      transform-style: preserve-3d;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+      will-change: transform;
+    }
+    .card-3d::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(
+        420px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+        rgba(96, 165, 250, 0.18),
+        transparent 60%
+      );
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      z-index: 1;
+    }
+    .card-3d:hover::before {
+      opacity: 1;
+    }
+    .card-3d:hover {
+      box-shadow: 0 24px 48px -12px rgba(37, 99, 235, 0.3), 0 8px 20px -6px rgba(15, 23, 42, 0.22);
+    }
+    .dark .card-3d:hover {
+      box-shadow: 0 26px 52px -12px rgba(59, 130, 246, 0.35), 0 0 0 1px rgba(129, 140, 248, 0.45);
+    }
+
+    .card-3d-inner {
+      position: relative;
+      z-index: 2;
+      transform: translateZ(18px);
+    }
+
+    /* Decorative 3D Neon Border Ring */
+    .hero-3d-frame {
+      box-shadow:
+        0 25px 60px -15px rgba(37, 99, 235, 0.25),
+        inset 0 1px 1px rgba(255, 255, 255, 0.45);
+    }
+    .dark .hero-3d-frame {
+      box-shadow:
+        0 25px 65px -15px rgba(79, 70, 229, 0.38),
+        inset 0 1px 1px rgba(148, 163, 184, 0.22);
+    }
+    .card-3d:hover {
+      box-shadow: 0 22px 42px -14px rgba(37, 99, 235, 0.25), 0 8px 18px -6px rgba(15, 23, 42, 0.2);
+    }
+    .dark .card-3d:hover {
+      box-shadow: 0 24px 48px -12px rgba(59, 130, 246, 0.28), 0 0 0 1px rgba(96, 165, 250, 0.35);
+    }
+
+    .card-3d-inner {
+      transform: translateZ(18px);
+    }
+
+    /* 3D Spinning Time-Credit Coin */
+    .coin-stage {
+      perspective: 600px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .credit-coin-3d {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #fde047 0%, #f59e0b 55%, #b45309 100%);
+      box-shadow:
+        inset 0 2px 4px rgba(255, 255, 255, 0.8),
+        inset 0 -3px 5px rgba(120, 53, 15, 0.7),
+        0 6px 14px rgba(245, 158, 11, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.78rem;
+      color: #451a03;
+      border: 2px solid #fef08a;
+      animation: coinSpin 7s linear infinite;
+      transform-style: preserve-3d;
+    }
+    @keyframes coinSpin {
+      0% { transform: rotateY(0deg); }
+      50% { transform: rotateY(180deg); }
+      100% { transform: rotateY(360deg); }
+    }
+
+    /* Header Round Rotating Multi-Color Light Ring */
+    .header-orbit-badge {
+      position: relative;
+      width: 48px;
+      height: 48px;
+      border-radius: 9999px;
+      padding: 3px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      box-shadow: 0 0 22px var(--beacon-glow, rgba(59, 130, 246, 0.55));
+      transition: box-shadow 0.45s ease;
+    }
+    .header-orbit-ring {
+      position: absolute;
+      inset: -45%;
+      background: conic-gradient(
+        from 0deg,
+        var(--beacon-color, #3b82f6),
+        #f59e0b,
+        #10b981,
+        #ec4899,
+        var(--beacon-color, #3b82f6)
+      );
+      animation: rotateHeaderLight 3.2s linear infinite;
+    }
+    .header-orbit-core {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      border-radius: 9999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0f172a;
+      color: #ffffff;
+      font-family: 'Space Grotesk', sans-serif;
+      font-weight: 800;
+      font-size: 1rem;
+      letter-spacing: -0.02em;
+    }
+    .header-live-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 9999px;
+      background-color: var(--beacon-color, #3b82f6);
+      box-shadow: 0 0 10px var(--beacon-color, #3b82f6);
+      transition: background-color 0.35s ease, box-shadow 0.35s ease;
+    }
+    /* 100px Running Golden & Multi-Color Lights in Circular Motion inside Hero Card */
+    .hero-golden-orbit {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 100px;
+      height: 100px;
+      margin-top: -50px;
+      margin-left: -50px;
+      border-radius: 9999px;
+      pointer-events: none;
+      z-index: 0;
+      background: radial-gradient(
+        circle,
+        rgba(253, 224, 71, 0.95) 0%,
+        rgba(245, 158, 11, 0.65) 42%,
+        rgba(217, 119, 6, 0.18) 72%,
+        transparent 100%
+      );
+      filter: blur(8px);
+      box-shadow: 0 0 36px 10px rgba(251, 191, 36, 0.55);
+      animation: goldenCircularRun 7s linear infinite;
+    }
+    .hero-orbit-light-2 {
+      left: 24%;
+      background: radial-gradient(
+        circle,
+        rgba(56, 189, 248, 0.9) 0%,
+        rgba(59, 130, 246, 0.55) 45%,
+        rgba(37, 99, 235, 0.15) 75%,
+        transparent 100%
+      );
+      box-shadow: 0 0 36px 10px rgba(56, 189, 248, 0.5);
+      animation: orbitRunReverse 9s linear infinite;
+    }
+    .hero-orbit-light-3 {
+      left: 76%;
+      background: radial-gradient(
+        circle,
+        rgba(244, 114, 182, 0.9) 0%,
+        rgba(168, 85, 247, 0.55) 45%,
+        rgba(139, 92, 246, 0.15) 75%,
+        transparent 100%
+      );
+      box-shadow: 0 0 36px 10px rgba(232, 121, 249, 0.5);
+      animation: orbitRunWide 11s linear infinite;
+    }
+    .hero-orbit-light-4 {
+      left: 38%;
+      background: radial-gradient(
+        circle,
+        rgba(52, 211, 153, 0.9) 0%,
+        rgba(16, 185, 129, 0.55) 45%,
+        rgba(5, 150, 105, 0.15) 75%,
+        transparent 100%
+      );
+      box-shadow: 0 0 36px 10px rgba(52, 211, 153, 0.5);
+      animation: orbitRunCompact 8s linear infinite;
+    }
+    @keyframes goldenCircularRun {
+      0%   { transform: rotate(0deg) translateX(170px) rotate(0deg); }
+      100% { transform: rotate(360deg) translateX(170px) rotate(-360deg); }
+    }
+    @keyframes orbitRunReverse {
+      0%   { transform: rotate(360deg) translateX(130px) rotate(-360deg); }
+      100% { transform: rotate(0deg) translateX(130px) rotate(0deg); }
+    }
+    @keyframes orbitRunWide {
+      0%   { transform: rotate(90deg) translateX(155px) rotate(-90deg); }
+      100% { transform: rotate(450deg) translateX(155px) rotate(-450deg); }
+    }
+    @keyframes orbitRunCompact {
+      0%   { transform: rotate(210deg) translateX(115px) rotate(-210deg); }
+      100% { transform: rotate(-150deg) translateX(115px) rotate(150deg); }
+    }
+
+    /* Hand-crafted Studio Card */
+    .craft-card {
+      border-radius: 22px;
+      border: 1.5px solid rgba(203, 213, 225, 0.9);
+      box-shadow: 0 10px 25px -10px rgba(15, 23, 42, 0.12);
+    }
+    .dark .craft-card {
+      border: 1.5px solid rgba(51, 65, 85, 0.85);
+      box-shadow: 0 12px 28px -10px rgba(2, 6, 23, 0.65);
+    }
+
+    /* 3D Tactile Push Buttons */
+    .btn-3d {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.15s ease;
+      box-shadow: 0 4px 0 rgba(29, 78, 216, 0.85), 0 8px 16px -4px rgba(37, 99, 235, 0.45);
+    }
+    .btn-3d:hover:not(:disabled) {
+      transform: translateY(-1.5px);
+      filter: brightness(1.06);
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(2.5px);
+      box-shadow: 0 1px 0 rgba(29, 78, 216, 0.9), 0 3px 8px -2px rgba(37, 99, 235, 0.35);
+    }
+
+    .btn-3d-danger {
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+      box-shadow: 0 4px 0 rgba(153, 27, 27, 0.9), 0 8px 15px -4px rgba(220, 38, 38, 0.4);
+    }
+    .btn-3d-danger:hover:not(:disabled) {
+      transform: translateY(-1.5px);
+    }
+    .btn-3d-danger:active:not(:disabled) {
+      transform: translateY(2.5px);
+      box-shadow: 0 1px 0 rgba(153, 27, 27, 0.9);
+    }
+
+    /* Glassmorphism Surfaces */
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(226, 232, 240, 0.85);
+    }
+    .dark .glass-panel {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(51, 65, 85, 0.75);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.65); }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen selection:bg-blue-500 selection:text-white">
+  <!-- Ambient 3D Gradient Orbs & Perspective Cyber Grid -->
+  <div class="bg-3d-mesh">
+    <div class="grid-3d-floor"></div>
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+
+  <!-- Sticky 3D Glass Header -->
+  <header class="sticky top-0 z-30 glass-panel border-b border-slate-200/80 dark:border-slate-800/80 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <!-- Brand + Round Rotating Color-Cycling Light + Roll Number -->
+      <div class="flex items-center gap-3.5">
+        <div id="headerLightEmblem" class="header-orbit-badge shrink-0" title="Live Rotating Color Beacon">
+          <div class="header-orbit-ring"></div>
+          <div class="header-orbit-core">S⇄</div>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+              <span>SkillSwap</span>
+              <span id="headerPulseDot" class="header-live-dot" title="Color cycles every second"></span>
+            </h1>
+            <!-- Inline Editable Roll Number Badge -->
+            <button id="rollBadgeBtn" title="Click to edit your Roll Number"
+              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold tracking-wide bg-amber-500/15 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300 border border-dashed border-amber-500/50 hover:bg-amber-500/25 transition cursor-pointer">
+              <span>🎓 Roll No:</span>
+              <span id="rollNumberText" class="underline decoration-dotted underline-offset-2">2026CSEAI001</span>
+              <svg class="w-3.5 h-3.5 opacity-75" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+              </svg>
+            </button>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Student Peer Skill Exchange • 1 Hour Teach = 1 Hour Learn
+          </p>
+        </div>
+      </div>
+
+      <!-- Member Switcher, 3D Wallet Coin Pill, Theme & Reset -->
+      <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
+        <div class="flex items-center gap-2 bg-white/80 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1.5 shadow-inner">
+          <label for="memberSelect" class="text-xs font-semibold text-slate-500 dark:text-slate-400 hidden sm:inline">Member:</label>
+          <select id="memberSelect" class="bg-transparent text-sm font-semibold focus:outline-none cursor-pointer pr-1 text-slate-800 dark:text-slate-100"></select>
+        </div>
+
+        <!-- Add New Member (+ Join with 10 Credits) -->
+        <button id="openJoinBtn" title="Add a new member with 10 starting credits"
+          class="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition cursor-pointer">
+          + Join
+        </button>
+
+        <!-- Logout / Switch Account -->
+        <button id="logoutBtn" title="Logout and switch or create an account"
+          class="px-3 py-2 rounded-xl text-xs font-bold bg-white/80 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 hover:border-amber-400 hover:text-amber-600 dark:hover:text-amber-400 transition cursor-pointer">
+          ⎋ Logout
+        </button>
+
+        <!-- 3D Live Wallet Balance Badge -->
+        <div class="flex items-center gap-2.5 px-3.5 py-1.5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-yellow-500/10 to-orange-500/15 border border-amber-400/40 shadow-sm">
+          <div class="coin-stage">
+            <div class="credit-coin-3d">CR</div>
+          </div>
+          <div>
+            <div class="text-[10px] uppercase tracking-wider font-bold text-amber-700 dark:text-amber-300 leading-none">Wallet</div>
+            <div id="headerBalance" class="text-sm font-extrabold text-slate-900 dark:text-white leading-tight">10 Credits</div>
+          </div>
+        </div>
+
+        <!-- Dark Mode Toggle -->
+        <button id="themeToggleBtn" title="Toggle Dark / Light Mode"
+          class="p-2.5 rounded-xl bg-white/80 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition text-slate-700 dark:text-slate-200">
+          <span id="themeIcon">☀️</span>
+        </button>
+
+        <!-- Reset Demo Data -->
+        <button id="resetDemoBtn" title="Restore initial demo data"
+          class="px-3 py-2 rounded-xl text-xs font-bold bg-white/80 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 hover:border-rose-400 hover:text-rose-600 dark:hover:text-rose-400 transition">
+          ↻ Reset Demo
+        </button>
+      </div>
+    </div>
+
+    <!-- Inline Roll Number Editor Bar (Hidden until clicked) -->
+    <div id="rollEditorBar" class="hidden border-t border-slate-200/70 dark:border-slate-800 bg-blue-50/90 dark:bg-slate-900/95 px-4 py-2.5">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        <span class="text-xs font-semibold text-blue-800 dark:text-blue-300">Update your Student Roll Number displayed on the landing page:</span>
+        <div class="flex items-center gap-2">
+          <input id="rollInput" type="text" placeholder="Enter Roll Number (e.g., 24CS1042)"
+            class="px-3 py-1.5 text-sm rounded-lg border border-blue-300 dark:border-slate-600 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <button id="saveRollBtn" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 transition">Save Roll No</button>
+          <button id="cancelRollBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 hover:underline">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 3D Perspective Hero Banner -->
+  <section class="max-w-7xl mx-auto px-4 sm:px-6 pt-6 pb-2 scene-perspective">
+    <div class="glass-panel hero-3d-frame rounded-3xl p-5 sm:p-7 relative overflow-hidden border border-white/60 dark:border-indigo-500/30">
+      <!-- 4 Running Circular Glowing Lights -->
+      <div class="hero-golden-orbit" aria-hidden="true"></div>
+      <div class="hero-golden-orbit hero-orbit-light-2" aria-hidden="true"></div>
+      <div class="hero-golden-orbit hero-orbit-light-3" aria-hidden="true"></div>
+      <div class="hero-golden-orbit hero-orbit-light-4" aria-hidden="true"></div>
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center relative z-10">
+        <div class="lg:col-span-6 space-y-2.5">
+          <div class="flex flex-wrap items-center gap-3">
+            <div class="header-orbit-badge w-10 h-10 shrink-0" title="Live Rotating Color Beacon">
+              <div class="header-orbit-ring"></div>
+              <div class="header-orbit-core text-xs">✨</div>
+            </div>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 border border-indigo-500/20">
+              <span class="header-live-dot"></span>
+              <span>Peer-to-Peer Campus Skill Economy</span>
+              <span>•</span>
+              <span id="heroMemberGreeting">Welcome, Aarav Sharma</span>
+            </div>
+          </div>
+          <h2 class="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+            Trade Your Expertise for New Skills — <span class="bg-gradient-to-r from-blue-500 via-indigo-400 to-fuchsia-400 bg-clip-text text-transparent">Zero Money, 100% Fair Time Credits.</span>
+          </h2>
+          <div class="rounded-2xl p-3.5 bg-slate-100/80 dark:bg-slate-800/75 border border-slate-200/80 dark:border-slate-700/80 max-w-2xl">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-300 mb-1 flex items-center gap-1.5">
+              <span>📜</span>
+              <span>Platform Policy</span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+              Every member starts with <strong>10 time credits</strong>. Book up to 3 active sessions, cancel 2+ hours ahead for a 100% refund (50% rounded down within 2 hours), and earn credits when learners complete your workshops.
+            </p>
+          </div>
+        </div>
+
+        <!-- Right Side: Interactive Three.js 3D Skill Core + Live Stat Cubes -->
+        <div class="lg:col-span-6 flex flex-wrap sm:flex-nowrap items-center justify-center lg:justify-end gap-4">
+          <div class="flex flex-col items-center shrink-0">
+            <div class="header-orbit-badge w-36 h-36 shadow-xl" title="Drag to rotate 3D Skill Core">
+              <div class="header-orbit-ring"></div>
+              <div class="header-orbit-core bg-slate-950/95">
+                <div id="hero3dCanvasWrap" class="w-36 h-36 cursor-grab active:cursor-grabbing flex items-center justify-center"></div>
+              </div>
+            </div>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-500 dark:text-indigo-300 mt-1.5 inline-flex items-center gap-1.5">
+              <span class="header-live-dot !w-2 !h-2"></span>
+              3D Skill Core • Drag
+            </span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5 sm:gap-3 w-full sm:w-auto">
+            <div class="card-3d craft-card tilt-target p-3.5 sm:p-4 bg-gradient-to-br from-blue-600 to-indigo-700 text-white shadow-lg">
+              <div class="card-3d-inner">
+                <div class="text-[10px] uppercase tracking-wider opacity-80 font-bold">Your Credits</div>
+                <div id="heroCreditsStat" class="font-display text-xl sm:text-2xl font-extrabold mt-1">10 cr</div>
+                <div class="text-[10px] opacity-80 mt-0.5">Ledger Verified</div>
+              </div>
+            </div>
+            <div class="card-3d craft-card tilt-target p-3.5 sm:p-4 glass-panel shadow-md">
+              <div class="card-3d-inner">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Active Slots</div>
+                <div id="heroActiveBookingsStat" class="font-display text-xl sm:text-2xl font-extrabold mt-1">0 / 3</div>
+                <div class="text-[10px] text-emerald-500 font-semibold mt-0.5">Learner Limit</div>
+              </div>
+            </div>
+            <div class="card-3d craft-card tilt-target p-3.5 sm:p-4 glass-panel shadow-md">
+              <div class="card-3d-inner">
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Open Offers</div>
+                <div id="heroOpenOffersStat" class="font-display text-xl sm:text-2xl font-extrabold mt-1">11 / 12</div>
+                <div class="text-[10px] text-blue-500 font-semibold mt-0.5">Next 7 Days</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5-Module Navigation Tabs -->
+  <nav class="max-w-7xl mx-auto px-4 sm:px-6 pt-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap gap-2 p-1.5 rounded-2xl glass-panel shadow-sm">
+        <button class="tab-btn px-4 py-2.5 rounded-xl text-sm font-bold transition flex items-center gap-2 bg-blue-600 text-white shadow-md" data-tab="marketplace">
+          <span>🏪</span> Skill Marketplace
+        </button>
+        <button class="tab-btn px-4 py-2.5 rounded-xl text-sm font-bold transition flex items-center gap-2 text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800" data-tab="wallet">
+          <span>💳</span> Credit Wallet
+        </button>
+        <button class="tab-btn px-4 py-2.5 rounded-xl text-sm font-bold transition flex items-center gap-2 text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800" data-tab="sessions">
+          <span>📅</span> My Sessions
+        </button>
+        <button class="tab-btn px-4 py-2.5 rounded-xl text-sm font-bold transition flex items-center gap-2 text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800" data-tab="mentor">
+          <span>🎓</span> Mentor Desk
+        </button>
+      </div>
+
+      <!-- Quick Scenario Helper Pill -->
+      <div class="text-xs text-slate-500 dark:text-slate-400 hidden xl:flex items-center gap-2 glass-panel px-3.5 py-2 rounded-xl">
+        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span>Tip: Switch members in header to test learner booking &amp; mentor completion!</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content Area -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 pb-16">
+    <!-- Floating Feedback Banner / Toast (Always visible even when scrolled) -->
+    <div id="toast" class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-2xl p-4 rounded-2xl border font-semibold text-sm flex items-center justify-between gap-3 shadow-2xl backdrop-blur-md transition-all" role="alert">
+      <div class="flex items-center gap-2.5">
+        <span id="toastIcon" class="text-lg">✅</span>
+        <span id="toastText"></span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="toastActionBtn" class="hidden px-3 py-1 rounded-lg text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer">
+          View My Sessions →
+        </button>
+        <button onclick="clearToast()" class="text-xs opacity-70 hover:opacity-100 px-2 py-1 rounded-lg cursor-pointer">✕</button>
+      </div>
+    </div>
+
+    <!-- Active View Container -->
+    <div id="viewContainer" class="scene-perspective"></div>
+  </main>
+
+  <!-- Account Portal Modal (Join New Member / Logout & Switch) -->
+  <div id="accountModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+    <div class="glass-panel w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-200/80 dark:border-slate-700">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h3 id="accountModalTitle" class="font-display text-xl font-bold">Join SkillSwap</h3>
+          <p id="accountModalSubtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Every new member receives 10 starting time credits.</p>
+        </div>
+        <button id="closeAccountModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer">✕</button>
+      </div>
+
+      <!-- Create New Member Form -->
+      <form id="newMemberForm" class="space-y-3 pb-4 border-b border-slate-200/70 dark:border-slate-800">
+        <div>
+          <label for="newMemberName" class="block text-xs font-bold mb-1">Full Name (New Member)</label>
+          <input id="newMemberName" type="text" placeholder="e.g., Sneha Patel"
+            class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <button type="submit" class="btn-3d w-full py-2.5 rounded-xl text-sm font-bold bg-emerald-600 text-white cursor-pointer">
+          ✨ Create Account (+10 Credits)
+        </button>
+      </form>
+
+      <!-- Existing Members Quick Login List -->
+      <div class="pt-4">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">Or Sign In As Existing Member</div>
+        <div id="accountMembersList" class="space-y-2 max-h-52 overflow-y-auto pr-1"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-App Live Workshop Room Modal -->
+  <div id="workshopRoomModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/85 backdrop-blur-md">
+    <div class="glass-panel w-full max-w-5xl rounded-3xl overflow-hidden shadow-2xl border border-slate-200/80 dark:border-slate-700 flex flex-col max-h-[92vh]">
+      <!-- Room Top Bar -->
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3 border-b border-slate-800">
+        <div class="flex items-center gap-3">
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-rose-600 animate-pulse">● LIVE</span>
+          <div>
+            <h3 id="roomTitle" class="font-display text-base sm:text-lg font-bold leading-tight">Workshop Title</h3>
+            <p id="roomMeta" class="text-xs text-slate-400">Mentor • Learner • Booking ID</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <div id="roomTimer" class="font-mono text-sm font-bold px-3 py-1 rounded-lg bg-slate-800 text-emerald-400">00:00</div>
+          <button onclick="closeWorkshopRoom()" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer">
+            Leave Room
+          </button>
+        </div>
+      </div>
+
+      <!-- Room Body: Stage + Chat/Notes -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 flex-1 overflow-y-auto">
+        <!-- Video / Interactive Stage -->
+        <div class="lg:col-span-8 p-5 bg-slate-950 text-white flex flex-col justify-between gap-4 min-h-[360px]">
+          <!-- Pin / Focus Selector Bar -->
+          <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-800 text-xs">
+            <span class="text-slate-400 font-bold">📌 Spotlight View:</span>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="setRoomPin('none')" id="pinBtnNone" class="px-2.5 py-1 rounded-lg font-bold bg-blue-600 text-white cursor-pointer">Split Grid</button>
+              <button type="button" onclick="setRoomPin('mentor')" id="pinBtnMentor" class="px-2.5 py-1 rounded-lg font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">📌 Pin Mentor</button>
+              <button type="button" onclick="setRoomPin('learner')" id="pinBtnLearner" class="px-2.5 py-1 rounded-lg font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">📌 Pin Learner</button>
+              <button type="button" onclick="setRoomPin('screen')" id="pinBtnScreen" class="hidden px-2.5 py-1 rounded-lg font-bold bg-amber-600 text-white cursor-pointer">📌 Pin Shared Screen</button>
+            </div>
+          </div>
+
+          <!-- Video Tiles Stage -->
+          <div id="roomTilesGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
+            <!-- Shared Screen Tile (Visible when screen sharing is active) -->
+            <div id="tileScreen" class="hidden sm:col-span-2 rounded-2xl bg-slate-900 border-2 border-amber-500/60 overflow-hidden relative min-h-[220px] flex flex-col items-center justify-center">
+              <video id="screenVideoEl" autoplay playsinline muted class="w-full h-full max-h-[340px] object-contain bg-black"></video>
+              <div class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-amber-600/90 text-white text-[11px] font-bold flex items-center gap-1.5">
+                <span>🖥️ Shared Screen</span>
+              </div>
+              <button type="button" id="tilePinBtnScreen" onclick="toggleTilePin('screen')" class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-slate-950/80 hover:bg-blue-600 text-white text-[11px] font-bold border border-white/15 cursor-pointer">
+                📌 Pin
+              </button>
+            </div>
+
+            <!-- Mentor Tile -->
+            <div id="tileMentor" class="rounded-2xl bg-gradient-to-br from-indigo-900/80 to-slate-900 border border-indigo-500/30 overflow-hidden relative min-h-[180px] flex flex-col items-center justify-center">
+              <video id="mentorVideoEl" autoplay playsinline muted class="hidden w-full h-full max-h-[320px] object-cover"></video>
+              <div id="mentorAvatarFallback" class="flex flex-col items-center justify-center p-4">
+                <div class="w-16 h-16 rounded-full bg-indigo-500/30 border-2 border-indigo-400 flex items-center justify-center text-2xl font-display font-bold mb-2">🎓</div>
+              </div>
+              <div class="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-slate-950/80 backdrop-blur-sm border border-white/10">
+                <div id="roomMentorLabel" class="font-bold text-xs">Mentor</div>
+                <span id="roomMentorStatus" class="text-[10px] text-indigo-300 block">Host • Stage</span>
+              </div>
+              <button type="button" id="tilePinBtnMentor" onclick="toggleTilePin('mentor')" class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-slate-950/80 hover:bg-blue-600 text-white text-[11px] font-bold border border-white/15 cursor-pointer">
+                📌 Pin
+              </button>
+            </div>
+
+            <!-- Learner Tile -->
+            <div id="tileLearner" class="rounded-2xl bg-gradient-to-br from-blue-900/70 to-slate-900 border border-blue-500/30 overflow-hidden relative min-h-[180px] flex flex-col items-center justify-center">
+              <video id="learnerVideoEl" autoplay playsinline muted class="hidden w-full h-full max-h-[320px] object-cover"></video>
+              <div id="learnerAvatarFallback" class="flex flex-col items-center justify-center p-4">
+                <div class="w-16 h-16 rounded-full bg-blue-500/30 border-2 border-blue-400 flex items-center justify-center text-2xl font-display font-bold mb-2">🧑‍💻</div>
+              </div>
+              <div class="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-slate-950/80 backdrop-blur-sm border border-white/10">
+                <div id="roomLearnerLabel" class="font-bold text-xs">Learner</div>
+                <span id="roomSelfStatus" class="text-[10px] text-emerald-300 block">Connected</span>
+              </div>
+              <button type="button" id="tilePinBtnLearner" onclick="toggleTilePin('learner')" class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-slate-950/80 hover:bg-blue-600 text-white text-[11px] font-bold border border-white/15 cursor-pointer">
+                📌 Pin
+              </button>
+            </div>
+          </div>
+
+          <!-- Shared Workshop Notes -->
+          <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-3">
+            <label for="roomNotes" class="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">📝 Shared Session Notes (Auto-saved per booking)</label>
+            <textarea id="roomNotes" rows="2" placeholder="Write key takeaways, links, or code snippets during the workshop..."
+              class="w-full bg-slate-950/80 text-slate-100 text-xs rounded-xl p-2.5 border border-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"></textarea>
+          </div>
+
+          <!-- Media Controls Bar -->
+          <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+            <button id="toggleMicBtn" onclick="toggleRoomMic()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">
+              🔇 Mic: OFF
+            </button>
+            <button id="toggleCamBtn" onclick="toggleRoomCam()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer">
+              🚫 Camera: OFF
+            </button>
+            <button id="toggleShareBtn" onclick="toggleScreenShare()" class="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 border border-blue-500/40 cursor-pointer">
+              🖥️ Share Screen
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Workshop Chat -->
+        <div class="lg:col-span-4 p-4 bg-white/95 dark:bg-slate-900/95 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800 flex flex-col min-h-[280px]">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 pb-2.5 border-b border-slate-200 dark:border-slate-800">
+            💬 Workshop Chat
+          </div>
+          <div id="roomChatMessages" class="flex-1 overflow-y-auto py-3 space-y-2 text-xs max-h-64"></div>
+          <form id="roomChatForm" class="flex gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+            <input id="roomChatInput" type="text" placeholder="Type a message..."
+              class="flex-1 px-3 py-2 rounded-xl text-xs bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer">Send</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "skillswap_3d_platform_v2";
+    const ROLL_KEY = "skillswap_roll_number_v1";
+    const THEME_KEY = "skillswap_theme_v1";
+    const STARTING_CREDITS = 10;
+
+    function offsetHours(hours) {
+      const d = new Date(Date.now() + hours * 3600 * 1000);
+      d.setMinutes(0, 0, 0);
+      return d.toISOString();
+    }
+
+    function offsetMinutes(minutes) {
+      return new Date(Date.now() + minutes * 60 * 1000).toISOString();
+    }
+
+    function buildInitialState() {
+      const members = [
+        { id: "m1", name: "Aarav Sharma" },
+        { id: "m2", name: "Priya Verma" },
+        { id: "m3", name: "Rohan Nair" },
+        { id: "m4", name: "Ananya Iyer" },
+        { id: "m5", name: "Kabir Das" }
+      ];
+
+      // 12 Comprehensive Skill Offers across all categories, levels, durations & credit costs
+      const offers = [
+        {
+          id: "o1", mentorId: "m1", title: "Python Data Structures & Recursion",
+          category: "Programming", level: "Intermediate", duration: 60, creditCost: 3,
+          ratings: [5, 5],
+          slots: [
+            // Pre-booked by Rohan Nair so Aarav Sharma sees "Host Live" immediately in Mentor Desk
+            { id: "s101", startTime: offsetHours(5), bookedBy: "m3" },
+            { id: "s102", startTime: offsetHours(26), bookedBy: null }
+          ]
+        },
+        {
+          id: "o2", mentorId: "m1", title: "Git & GitHub Workflow Mastery",
+          category: "Programming", level: "Beginner", duration: 30, creditCost: 2,
+          ratings: [4],
+          slots: [
+            { id: "s103", startTime: offsetHours(10), bookedBy: null },
+            { id: "s104", startTime: offsetHours(48), bookedBy: null }
+          ]
+        },
+        {
+          id: "o3", mentorId: "m2", title: "Figma 3D UI Prototyping Sprint",
+          category: "Design", level: "Beginner", duration: 60, creditCost: 3,
+          ratings: [5, 4, 5],
+          slots: [
+            // Pre-booked by Aarav Sharma so he sees "Attend Live" immediately in My Sessions
+            { id: "s105", startTime: offsetHours(3), bookedBy: "m1" },
+            { id: "s106", startTime: offsetHours(30), bookedBy: null }
+          ]
+        },
+        {
+          id: "o4", mentorId: "m2", title: "Design Systems & Component Tokens",
+          category: "Design", level: "Advanced", duration: 60, creditCost: 5,
+          ratings: [5],
+          slots: [
+            // Pre-booked by Kabir Das so this offer shows "Fully Booked"
+            { id: "s107", startTime: offsetHours(20), bookedBy: "m5" }
+          ]
+        },
+        {
+          id: "o5", mentorId: "m3", title: "Conversational Spanish for Beginners",
+          category: "Languages", level: "Beginner", duration: 30, creditCost: 2,
+          ratings: [4, 5],
+          slots: [
+            { id: "s108", startTime: offsetHours(6), bookedBy: null },
+            { id: "s109", startTime: offsetHours(52), bookedBy: null }
+          ]
+        },
+        {
+          id: "o6", mentorId: "m3", title: "Japanese Hiragana & Katakana Crash Course",
+          category: "Languages", level: "Beginner", duration: 60, creditCost: 3,
+          ratings: [5],
+          slots: [
+            { id: "s110", startTime: offsetHours(14), bookedBy: null },
+            { id: "s111", startTime: offsetHours(72), bookedBy: null }
+          ]
+        },
+        {
+          id: "o7", mentorId: "m4", title: "Acoustic Guitar Fingerpicking",
+          category: "Music", level: "Intermediate", duration: 60, creditCost: 4,
+          ratings: [5, 5],
+          slots: [
+            { id: "s112", startTime: offsetHours(8), bookedBy: null },
+            { id: "s113", startTime: offsetHours(36), bookedBy: null }
+          ]
+        },
+        {
+          id: "o8", mentorId: "m4", title: "Music Theory & Chord Progressions",
+          category: "Music", level: "Beginner", duration: 30, creditCost: 1,
+          ratings: [4],
+          slots: [
+            { id: "s114", startTime: offsetHours(12), bookedBy: null },
+            { id: "s115", startTime: offsetHours(60), bookedBy: null }
+          ]
+        },
+        {
+          id: "o9", mentorId: "m5", title: "Linear Algebra for Machine Learning",
+          category: "Academics", level: "Advanced", duration: 60, creditCost: 4,
+          ratings: [5, 4],
+          slots: [
+            { id: "s116", startTime: offsetHours(9), bookedBy: null },
+            { id: "s117", startTime: offsetHours(40), bookedBy: null }
+          ]
+        },
+        {
+          id: "o10", mentorId: "m5", title: "Probability & Statistics Problem Solving",
+          category: "Academics", level: "Intermediate", duration: 60, creditCost: 3,
+          ratings: [4],
+          slots: [
+            { id: "s118", startTime: offsetHours(16), bookedBy: null },
+            { id: "s119", startTime: offsetHours(80), bookedBy: null }
+          ]
+        },
+        {
+          id: "o11", mentorId: "m1", title: "SQL Joins & Query Optimization",
+          category: "Programming", level: "Intermediate", duration: 30, creditCost: 2,
+          ratings: [5],
+          slots: [
+            { id: "s120", startTime: offsetHours(28), bookedBy: null },
+            { id: "s121", startTime: offsetHours(96), bookedBy: null }
+          ]
+        },
+        {
+          id: "o12", mentorId: "m2", title: "Pitch Deck Visual Storytelling",
+          category: "Design", level: "Beginner", duration: 30, creditCost: 3,
+          ratings: [4, 4],
+          slots: [
+            // Slot 1.25 hours from now: ideal to demonstrate <2h cancellation (3 cr -> floor(1.5) = 1 cr refund)
+            { id: "s122", startTime: offsetMinutes(75), bookedBy: null },
+            { id: "s123", startTime: offsetHours(45), bookedBy: null }
+          ]
+        }
+      ];
+
+      const bookings = [
+        {
+          id: "BK-1003",
+          offerId: "o3",
+          slotId: "s105",
+          learnerId: "m1",
+          mentorId: "m2",
+          startTime: offers[2].slots[0].startTime,
+          duration: 60,
+          creditCost: 3,
+          status: "Booked",
+          rated: false
+        },
+        {
+          id: "BK-1002",
+          offerId: "o1",
+          slotId: "s101",
+          learnerId: "m3",
+          mentorId: "m1",
+          startTime: offers[0].slots[0].startTime,
+          duration: 60,
+          creditCost: 3,
+          status: "Booked",
+          rated: false
+        },
+        {
+          id: "BK-1001",
+          offerId: "o4",
+          slotId: "s107",
+          learnerId: "m5",
+          mentorId: "m2",
+          startTime: offers[3].slots[0].startTime,
+          duration: 60,
+          creditCost: 5,
+          status: "Booked",
+          rated: false
+        }
+      ];
+
+      const ledger = [
+        {
+          id: "TX-1003",
+          memberId: "m1",
+          type: "Booking",
+          amount: -3,
+          sessionId: "BK-1003",
+          note: 'Booked "Figma 3D UI Prototyping Sprint"',
+          date: new Date().toISOString()
+        },
+        {
+          id: "TX-1002",
+          memberId: "m3",
+          type: "Booking",
+          amount: -3,
+          sessionId: "BK-1002",
+          note: 'Booked "Python Data Structures & Recursion"',
+          date: new Date().toISOString()
+        },
+        {
+          id: "TX-1001",
+          memberId: "m5",
+          type: "Booking",
+          amount: -5,
+          sessionId: "BK-1001",
+          note: 'Booked "Design Systems & Component Tokens"',
+          date: new Date().toISOString()
+        }
+      ];
+
+      return {
+        activeMemberId: "m1",
+        members,
+        offers,
+        bookings,
+        ledger
+      };
+    }
+
+    let state = null;
+    let activeTab = "marketplace";
+    let sessionsViewMode = "list"; // "list" | "calendar"
+    let filters = { search: "", category: "All", level: "All", sort: "default" };
+    state = loadState();
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {
+        console.error("Failed to read state", e);
+      }
+      const initial = buildInitialState();
+      saveState(initial);
+      return initial;
+    }
+
+    function saveState(nextState = state) {
+      state = nextState;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    // =========================================================
+    // IN-APP LIVE WORKSHOP ROOM (WEBRTC CAMERA, SCREEN SHARE & PIN)
+    // =========================================================
+
+    let activeRoomBookingId = null;
+    let roomTimerInterval = null;
+    let roomSeconds = 0;
+    let roomMicOn = false;
+    let roomCamOn = false;
+    let roomSharing = false;
+    let pinnedTile = "none"; // "none" | "mentor" | "learner" | "screen"
+    let localCamStream = null;
+    let localAudioStream = null;
+    let localScreenStream = null;
+    let simulatedCamAnimId = null;
+    function getRoomData(bookingId) {
+      const key = "skillswap_room_" + bookingId;
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {}
+      return {
+        notes: "",
+        messages: [
+          { sender: "SkillSwap Room", text: "Welcome! Turn on Camera/Mic or Share Screen with browser permission, and pin any screen to focus.", time: "Now" }
+        ]
+      };
+    }
+
+    function saveRoomData(bookingId, data) {
+      localStorage.setItem("skillswap_room_" + bookingId, JSON.stringify(data));
+    }
+
+    function renderRoomChat(bookingId) {
+      const data = getRoomData(bookingId);
+      const box = document.getElementById("roomChatMessages");
+      box.innerHTML = data.messages.map(msg => `
+        <div class="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-800/90">
+          <div class="flex justify-between text-[10px] font-bold text-blue-600 dark:text-blue-400 mb-0.5">
+            <span>${msg.sender}</span>
+            <span class="text-slate-400">${msg.time}</span>
+          </div>
+          <div class="text-slate-800 dark:text-slate-200">${msg.text}</div>
+        </div>
+      `).join("");
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function applyRoomPinLayout() {
+      const tileScreen = document.getElementById("tileScreen");
+      const tileMentor = document.getElementById("tileMentor");
+      const tileLearner = document.getElementById("tileLearner");
+
+      const btnNone = document.getElementById("pinBtnNone");
+      const btnMentor = document.getElementById("pinBtnMentor");
+      const btnLearner = document.getElementById("pinBtnLearner");
+      const btnScreen = document.getElementById("pinBtnScreen");
+
+      const tileBtnMentor = document.getElementById("tilePinBtnMentor");
+      const tileBtnLearner = document.getElementById("tilePinBtnLearner");
+      const tileBtnScreen = document.getElementById("tilePinBtnScreen");
+
+      [btnNone, btnMentor, btnLearner, btnScreen].forEach(b => {
+        if (!b) return;
+        b.className = b.id === "pinBtnScreen" && !roomSharing
+          ? "hidden"
+          : "px-2.5 py-1 rounded-lg font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer";
+      });
+
+      // Reset top bar and tile button labels to Pin
+      if (btnMentor) btnMentor.textContent = "📌 Pin Mentor";
+      if (btnLearner) btnLearner.textContent = "📌 Pin Learner";
+      if (btnScreen) btnScreen.textContent = "📌 Pin Shared Screen";
+
+      [tileBtnMentor, tileBtnLearner, tileBtnScreen].forEach(tb => {
+        if (!tb) return;
+        tb.textContent = "📌 Pin";
+        tb.className = "absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-slate-950/80 hover:bg-blue-600 text-white text-[11px] font-bold border border-white/15 cursor-pointer";
+      });
+
+      if (pinnedTile === "none") {
+        btnNone.className = "px-2.5 py-1 rounded-lg font-bold bg-blue-600 text-white cursor-pointer";
+        tileMentor.classList.remove("hidden", "sm:col-span-2", "min-h-[300px]");
+        tileLearner.classList.remove("hidden", "sm:col-span-2", "min-h-[300px]");
+        if (roomSharing) {
+          tileScreen.classList.remove("hidden");
+          tileScreen.classList.add("sm:col-span-2");
+        } else {
+          tileScreen.classList.add("hidden");
+        }
+      } else if (pinnedTile === "mentor") {
+        btnMentor.className = "px-2.5 py-1 rounded-lg font-bold bg-blue-600 text-white cursor-pointer";
+        btnMentor.textContent = "📍 Unpin Mentor";
+        if (tileBtnMentor) {
+          tileBtnMentor.textContent = "📍 Unpin";
+          tileBtnMentor.className = "absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold border border-white/20 cursor-pointer";
+        }
+        tileMentor.classList.remove("hidden");
+        tileMentor.classList.add("sm:col-span-2", "min-h-[300px]");
+        tileLearner.classList.add("hidden");
+        tileScreen.classList.add("hidden");
+      } else if (pinnedTile === "learner") {
+        btnLearner.className = "px-2.5 py-1 rounded-lg font-bold bg-blue-600 text-white cursor-pointer";
+        btnLearner.textContent = "📍 Unpin Learner";
+        if (tileBtnLearner) {
+          tileBtnLearner.textContent = "📍 Unpin";
+          tileBtnLearner.className = "absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold border border-white/20 cursor-pointer";
+        }
+        tileLearner.classList.remove("hidden");
+        tileLearner.classList.add("sm:col-span-2", "min-h-[300px]");
+        tileMentor.classList.add("hidden");
+        tileScreen.classList.add("hidden");
+      } else if (pinnedTile === "screen" && roomSharing) {
+        btnScreen.className = "px-2.5 py-1 rounded-lg font-bold bg-amber-600 text-white cursor-pointer";
+        btnScreen.textContent = "📍 Unpin Shared Screen";
+        if (tileBtnScreen) {
+          tileBtnScreen.textContent = "📍 Unpin";
+          tileBtnScreen.className = "absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold border border-white/20 cursor-pointer";
+        }
+        tileScreen.classList.remove("hidden");
+        tileScreen.classList.add("sm:col-span-2", "min-h-[300px]");
+        tileMentor.classList.add("hidden");
+        tileLearner.classList.add("hidden");
+      }
+    }
+
+    window.setRoomPin = function (target) {
+      pinnedTile = target;
+      applyRoomPinLayout();
+    };
+
+    window.toggleTilePin = function (target) {
+      pinnedTile = pinnedTile === target ? "none" : target;
+      applyRoomPinLayout();
+    };
+
+    function stopAllMediaStreams() {
+      if (localCamStream) {
+        localCamStream.getTracks().forEach(t => t.stop());
+        localCamStream = null;
+      }
+      if (localAudioStream) {
+        localAudioStream.getTracks().forEach(t => t.stop());
+        localAudioStream = null;
+      }
+      if (localScreenStream) {
+        localScreenStream.getTracks().forEach(t => t.stop());
+        localScreenStream = null;
+      }
+      if (simulatedCamAnimId) {
+        cancelAnimationFrame(simulatedCamAnimId);
+        simulatedCamAnimId = null;
+      }
+      ["mentorVideoEl", "learnerVideoEl", "screenVideoEl"].forEach(id => {
+        const v = document.getElementById(id);
+        if (v) {
+          v.srcObject = null;
+          v.classList.add("hidden");
+        }
+      });
+      document.getElementById("mentorAvatarFallback").classList.remove("hidden");
+      document.getElementById("learnerAvatarFallback").classList.remove("hidden");
+      document.getElementById("tileScreen").classList.add("hidden");
+      roomCamOn = false;
+      roomMicOn = false;
+      roomSharing = false;
+    }
+
+    window.openWorkshopRoom = function (bookingId) {
+      const booking = state.bookings.find(b => b.id === bookingId);
+      if (!booking) return;
+      const offer = state.offers.find(o => o.id === booking.offerId);
+
+      stopAllMediaStreams();
+      activeRoomBookingId = bookingId;
+      roomSeconds = 0;
+      pinnedTile = "none";
+
+      document.getElementById("roomTitle").textContent = offer ? offer.title : "Live Workshop";
+      document.getElementById("roomMeta").textContent = `Mentor: ${getMemberName(booking.mentorId)} • Learner: ${getMemberName(booking.learnerId)} • ${booking.id}`;
+      document.getElementById("roomMentorLabel").textContent = getMemberName(booking.mentorId);
+      document.getElementById("roomLearnerLabel").textContent = getMemberName(booking.learnerId);
+
+      const isMentor = booking.mentorId === state.activeMemberId;
+      document.getElementById("roomMentorStatus").textContent = isMentor ? "You (Host)" : "Host • Stage";
+      document.getElementById("roomSelfStatus").textContent = isMentor ? "Learner" : "You (Connected)";
+
+      const data = getRoomData(bookingId);
+      document.getElementById("roomNotes").value = data.notes || "";
+      renderRoomChat(bookingId);
+
+      document.getElementById("toggleMicBtn").textContent = "🔇 Mic: OFF";
+      document.getElementById("toggleCamBtn").textContent = "🚫 Camera: OFF";
+      document.getElementById("toggleShareBtn").textContent = "🖥️ Share Screen";
+      applyRoomPinLayout();
+
+      document.getElementById("workshopRoomModal").classList.remove("hidden");
+
+      clearInterval(roomTimerInterval);
+      document.getElementById("roomTimer").textContent = "00:00";
+      roomTimerInterval = setInterval(() => {
+        roomSeconds++;
+        const mins = String(Math.floor(roomSeconds / 60)).padStart(2, "0");
+        const secs = String(roomSeconds % 60).padStart(2, "0");
+        document.getElementById("roomTimer").textContent = `${mins}:${secs}`;
+      }, 1000);
+    };
+
+    window.closeWorkshopRoom = function () {
+      stopAllMediaStreams();
+      clearInterval(roomTimerInterval);
+      activeRoomBookingId = null;
+      document.getElementById("workshopRoomModal").classList.add("hidden");
+    };
+
+    window.toggleRoomMic = async function () {
+      if (!roomMicOn) {
+        try {
+          if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+            localAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+          }
+          roomMicOn = true;
+          document.getElementById("toggleMicBtn").textContent = "🎙️ Mic: ON";
+          showToast(true, "Microphone active!");
+        } catch (err) {
+          roomMicOn = true;
+          document.getElementById("toggleMicBtn").textContent = "🎙️ Mic: ON (Simulated)";
+          showToast(true, "Microphone enabled (simulated in sandbox preview).");
+        }
+      } else {
+        if (localAudioStream) {
+          localAudioStream.getTracks().forEach(t => t.stop());
+          localAudioStream = null;
+        }
+        roomMicOn = false;
+        document.getElementById("toggleMicBtn").textContent = "🔇 Mic: OFF";
+      }
+    };
+
+    function createSimulatedWebcamStream(labelText) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 640;
+      canvas.height = 360;
+      const ctx = canvas.getContext("2d");
+      let t = 0;
+
+      function drawFrame() {
+        t += 0.04;
+        const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+        grad.addColorStop(0, "#1e1b4b");
+        grad.addColorStop(0.5, "#312e81");
+        grad.addColorStop(1, "#0f172a");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Animated studio rings
+        ctx.strokeStyle = "rgba(96, 165, 250, 0.35)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(320, 165, 68 + Math.sin(t * 2) * 8, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Avatar circle & live indicator
+        ctx.fillStyle = "#3b82f6";
+        ctx.beginPath();
+        ctx.arc(320, 165, 52, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 26px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("LIVE CAM", 320, 174);
+
+        ctx.font = "600 15px sans-serif";
+        ctx.fillStyle = "#93c5fd";
+        ctx.fillText(`${labelText} • ${new Date().toLocaleTimeString()}`, 320, 265);
+
+        simulatedCamAnimId = requestAnimationFrame(drawFrame);
+      }
+      drawFrame();
+      return canvas.captureStream(30);
+    }
+
+    window.toggleRoomCam = async function () {
+      const booking = state.bookings.find(b => b.id === activeRoomBookingId);
+      const isMentorActive = booking && booking.mentorId === state.activeMemberId;
+      const videoEl = document.getElementById(isMentorActive ? "mentorVideoEl" : "learnerVideoEl");
+      const fallbackEl = document.getElementById(isMentorActive ? "mentorAvatarFallback" : "learnerAvatarFallback");
+      const activeName = getMemberName(state.activeMemberId);
+
+      if (!roomCamOn) {
+        let usedFallback = false;
+        try {
+          if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+            localCamStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+          } else {
+            throw new Error("MediaDevices unavailable");
+          }
+        } catch (err) {
+          // Fallback to live animated studio stream if sandbox/browser blocks physical webcam
+          localCamStream = createSimulatedWebcamStream(activeName);
+          usedFallback = true;
+        }
+
+        videoEl.srcObject = localCamStream;
+        videoEl.muted = true;
+        videoEl.classList.remove("hidden");
+        fallbackEl.classList.add("hidden");
+        try {
+          await videoEl.play();
+        } catch (e) {}
+
+        roomCamOn = true;
+        document.getElementById("toggleCamBtn").textContent = "📹 Camera: ON";
+        showToast(
+          true,
+          usedFallback
+            ? "Camera preview active (Sandbox Studio Feed — physical webcam blocked by iframe/browser)."
+            : "Camera permission granted — Live webcam feed active!"
+        );
+      } else {
+        if (simulatedCamAnimId) {
+          cancelAnimationFrame(simulatedCamAnimId);
+          simulatedCamAnimId = null;
+        }
+        if (localCamStream) {
+          localCamStream.getTracks().forEach(t => t.stop());
+          localCamStream = null;
+        }
+        videoEl.srcObject = null;
+        videoEl.classList.add("hidden");
+        fallbackEl.classList.remove("hidden");
+        roomCamOn = false;
+        document.getElementById("toggleCamBtn").textContent = "🚫 Camera: OFF";
+      }
+    };
+
+    window.toggleScreenShare = async function () {
+      const screenVideoEl = document.getElementById("screenVideoEl");
+
+      if (!roomSharing) {
+        try {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+            showToast(false, "Screen sharing is not supported in this browser environment.");
+            return;
+          }
+          localScreenStream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+          screenVideoEl.srcObject = localScreenStream;
+          screenVideoEl.classList.remove("hidden");
+          roomSharing = true;
+          pinnedTile = "screen"; // Automatically focus/pin the shared screen
+          document.getElementById("toggleShareBtn").textContent = "🛑 Stop Sharing";
+          applyRoomPinLayout();
+          showToast(true, "Screen sharing started and pinned to main view!");
+
+          // Handle user clicking browser's native "Stop sharing" button
+          localScreenStream.getVideoTracks()[0].onended = () => {
+            roomSharing = false;
+            localScreenStream = null;
+            screenVideoEl.srcObject = null;
+            pinnedTile = "none";
+            document.getElementById("toggleShareBtn").textContent = "🖥️ Share Screen";
+            applyRoomPinLayout();
+          };
+        } catch (err) {
+          showToast(false, "Screen share permission cancelled or blocked: " + err.message);
+        }
+      } else {
+        if (localScreenStream) {
+          localScreenStream.getTracks().forEach(t => t.stop());
+          localScreenStream = null;
+        }
+        screenVideoEl.srcObject = null;
+        roomSharing = false;
+        pinnedTile = "none";
+        document.getElementById("toggleShareBtn").textContent = "🖥️ Share Screen";
+        applyRoomPinLayout();
+      }
+    };
+
+    // =========================================================
+    // CENTRALIZED BUSINESS & CREDIT RULES ENGINE
+    // =========================================================
+
+    function getMemberName(id) {
+      const m = state.members.find(x => x.id === id);
+      return m ? m.name : "Unknown";
+    }
+
+    function getWalletBalance(memberId) {
+      const delta = state.ledger
+        .filter(entry => entry.memberId === memberId)
+        .reduce((sum, entry) => sum + entry.amount, 0);
+      return STARTING_CREDITS + delta;
+    }
+
+    function getAverageRating(offer) {
+      if (!offer.ratings || offer.ratings.length === 0) return 0;
+      const sum = offer.ratings.reduce((a, b) => a + b, 0);
+      return Number((sum / offer.ratings.length).toFixed(1));
+    }
+
+    function getOpenSlotsCount(offer) {
+      const now = Date.now();
+      return offer.slots.filter(s => !s.bookedBy && new Date(s.startTime).getTime() > now).length;
+    }
+
+    function slotsOverlap(startA, durA, startB, durB) {
+      const a0 = new Date(startA).getTime();
+      const a1 = a0 + durA * 60000;
+      const b0 = new Date(startB).getTime();
+      const b1 = b0 + durB * 60000;
+      return a0 < b1 && b0 < a1;
+    }
+
+    function bookSlot(learnerId, offerId, slotId) {
+      const offer = state.offers.find(o => o.id === offerId);
+      if (!offer) return { ok: false, message: "Offer not found." };
+
+      const slot = offer.slots.find(s => s.id === slotId);
+      if (!slot) return { ok: false, message: "Time slot not found." };
+
+      // 1. Self-booking block
+      if (offer.mentorId === learnerId) {
+        return { ok: false, message: "Blocked: You cannot book your own skill offer." };
+      }
+
+      // 2. Taken or past slot block
+      if (slot.bookedBy) {
+        return { ok: false, message: "Blocked: This slot is already taken by another learner." };
+      }
+      if (new Date(slot.startTime).getTime() <= Date.now()) {
+        return { ok: false, message: "Blocked: Cannot book a time slot in the past." };
+      }
+
+      // 3. Insufficient credits block
+      const balance = getWalletBalance(learnerId);
+      if (balance < offer.creditCost) {
+        return {
+          ok: false,
+          message: `Blocked: Not enough credits (requires ${offer.creditCost} cr, your balance is ${balance} cr).`
+        };
+      }
+
+      // 4. Max 3 active ("Booked") sessions block
+      const activeLearnerBookings = state.bookings.filter(
+        b => b.learnerId === learnerId && b.status === "Booked"
+      );
+      if (activeLearnerBookings.length >= 3) {
+        return {
+          ok: false,
+          message: "Blocked: Booking limit reached (maximum 3 active bookings allowed per learner)."
+        };
+      }
+
+      // 5. Overlapping session time block
+      const allActiveUserSessions = state.bookings.filter(
+        b => b.status === "Booked" && (b.learnerId === learnerId || b.mentorId === learnerId)
+      );
+      const hasOverlap = allActiveUserSessions.some(b =>
+        slotsOverlap(slot.startTime, offer.duration, b.startTime, b.duration)
+      );
+      if (hasOverlap) {
+        return {
+          ok: false,
+          message: "Blocked: Overlapping session time with one of your existing active bookings."
+        };
+      }
+
+      // Validated: Create booking and deduct credits immediately
+      const bookingId = "BK-" + Math.floor(1000 + Math.random() * 9000);
+      slot.bookedBy = learnerId;
+
+      state.bookings.unshift({
+        id: bookingId,
+        offerId: offer.id,
+        slotId: slot.id,
+        learnerId,
+        mentorId: offer.mentorId,
+        startTime: slot.startTime,
+        duration: offer.duration,
+        creditCost: offer.creditCost,
+        status: "Booked",
+        rated: false
+      });
+
+      state.ledger.unshift({
+        id: "TX-" + Date.now(),
+        memberId: learnerId,
+        type: "Booking",
+        amount: -offer.creditCost,
+        sessionId: bookingId,
+        note: `Booked "${offer.title}"`,
+        date: new Date().toISOString()
+      });
+
+      saveState();
+      return {
+        ok: true,
+        message: `Booking Confirmed! Unique Booking ID: ${bookingId} (${offer.creditCost} credits deducted).`
+      };
+    }
+
+    function cancelBooking(bookingId, memberId) {
+      const booking = state.bookings.find(b => b.id === bookingId);
+      if (!booking) return { ok: false, message: "Booking not found." };
+      if (booking.learnerId !== memberId) {
+        return { ok: false, message: "Only the learner who booked this session can cancel it." };
+      }
+      if (booking.status !== "Booked") {
+        return { ok: false, message: `Blocked: Cannot cancel a session with status "${booking.status}".` };
+      }
+
+      const msUntilStart = new Date(booking.startTime).getTime() - Date.now();
+      const twoHoursMs = 2 * 3600 * 1000;
+
+      // 2-Hour Rule: >= 2 hours before start => 100% refund; < 2 hours => 50% rounded down
+      const isFullRefund = msUntilStart >= twoHoursMs;
+      const refundAmount = isFullRefund
+        ? booking.creditCost
+        : Math.floor(booking.creditCost * 0.5);
+
+      booking.status = "Cancelled";
+
+      // Reopen the slot in the marketplace
+      const offer = state.offers.find(o => o.id === booking.offerId);
+      if (offer) {
+        const slot = offer.slots.find(s => s.id === booking.slotId);
+        if (slot) slot.bookedBy = null;
+      }
+
+      state.ledger.unshift({
+        id: "TX-" + Date.now(),
+        memberId: booking.learnerId,
+        type: "Refund",
+        amount: refundAmount,
+        sessionId: booking.id,
+        note: isFullRefund
+          ? `Full refund (≥2h before start) for ${booking.id}`
+          : `50% late-cancel refund (<2h before start) for ${booking.id}`,
+        date: new Date().toISOString()
+      });
+
+      saveState();
+      return {
+        ok: true,
+        message: `Session ${booking.id} cancelled. ${refundAmount} credit(s) refunded (${isFullRefund ? "100% full refund" : "50% rounded down"}) and slot reopened.`
+      };
+    }
+
+    function completeSession(bookingId, mentorId) {
+      const booking = state.bookings.find(b => b.id === bookingId);
+      if (!booking) return { ok: false, message: "Booking not found." };
+      if (booking.mentorId !== mentorId) {
+        return { ok: false, message: "Unauthorized mentor action." };
+      }
+      if (booking.status === "Cancelled") {
+        return { ok: false, message: "Blocked: Cannot mark a Cancelled session as Completed." };
+      }
+      if (booking.status === "Completed") {
+        return { ok: false, message: "Session is already Completed." };
+      }
+
+      // Mentor can complete ONLY at or after session start time
+      if (Date.now() < new Date(booking.startTime).getTime()) {
+        return {
+          ok: false,
+          message: "Blocked: A session can only be marked Completed after its scheduled start time."
+        };
+      }
+
+      booking.status = "Completed";
+      const offer = state.offers.find(o => o.id === booking.offerId);
+
+      state.ledger.unshift({
+        id: "TX-" + Date.now(),
+        memberId: mentorId,
+        type: "Earning",
+        amount: booking.creditCost,
+        sessionId: booking.id,
+        note: `Earned for completing "${offer ? offer.title : booking.id}"`,
+        date: new Date().toISOString()
+      });
+
+      saveState();
+      return {
+        ok: true,
+        message: `Session ${booking.id} marked Completed! +${booking.creditCost} credits transferred to your wallet.`
+      };
+    }
+
+    function rateSession(bookingId, learnerId, ratingValue) {
+      const booking = state.bookings.find(b => b.id === bookingId);
+      if (!booking) return { ok: false, message: "Booking not found." };
+      if (booking.learnerId !== learnerId) {
+        return { ok: false, message: "Only the learner can rate this session." };
+      }
+      if (booking.status !== "Completed") {
+        return { ok: false, message: "Blocked: You can only rate Completed sessions." };
+      }
+      if (booking.rated) {
+        return { ok: false, message: "Blocked: You have already rated this session once." };
+      }
+
+      const rating = Number(ratingValue);
+      if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+        return { ok: false, message: "Rating must be between 1 and 5." };
+      }
+
+      const offer = state.offers.find(o => o.id === booking.offerId);
+      if (offer) {
+        offer.ratings.push(rating);
+      }
+      booking.rated = true;
+      saveState();
+      return { ok: true, message: `Thank you! Rated ${rating}/5 ★ — Offer average rating updated.` };
+    }
+
+    function createOffer({ mentorId, title, category, level, duration, creditCost, slotTimes }) {
+      const cleanTitle = (title || "").trim();
+      if (!cleanTitle) return { ok: false, message: "Rejected: Offer title cannot be empty." };
+
+      const dur = Number(duration);
+      if (![30, 60].includes(dur)) {
+        return { ok: false, message: "Rejected: Duration must be 30 or 60 minutes." };
+      }
+
+      const cost = Number(creditCost);
+      if (!Number.isInteger(cost) || cost < 1 || cost > 5) {
+        return { ok: false, message: "Rejected: Credit cost must be an integer between 1 and 5." };
+      }
+
+      if (!Array.isArray(slotTimes) || slotTimes.length === 0) {
+        return { ok: false, message: "Rejected: Please provide at least one time slot." };
+      }
+
+      const now = Date.now();
+      const sevenDaysMs = 7 * 24 * 3600 * 1000;
+      const validSlots = [];
+
+      for (const rawTime of slotTimes) {
+        const ts = new Date(rawTime).getTime();
+        if (Number.isNaN(ts) || ts <= now) {
+          return { ok: false, message: "Rejected: All time slots must be in the future." };
+        }
+        if (ts > now + sevenDaysMs) {
+          return { ok: false, message: "Rejected: Time slots must fall within the next 7 days." };
+        }
+        validSlots.push({
+          id: "s-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+          startTime: new Date(ts).toISOString(),
+          bookedBy: null
+        });
+      }
+
+      state.offers.unshift({
+        id: "o-" + Date.now(),
+        mentorId,
+        title: cleanTitle,
+        category,
+        level,
+        duration: dur,
+        creditCost: cost,
+        ratings: [],
+        slots: validSlots
+      });
+
+      saveState();
+      return { ok: true, message: `Skill offer "${cleanTitle}" published with ${validSlots.length} slot(s)!` };
+    }
+
+    // =========================================================
+    // BONUS HELPERS: RECOMMENDATIONS, LEADERBOARD & CSV EXPORT
+    // =========================================================
+
+    function getRecommendedOffers(memberId) {
+      const memberBookings = state.bookings.filter(b => b.learnerId === memberId);
+      if (memberBookings.length === 0) return [];
+      const bookedCategories = new Set(
+        memberBookings
+          .map(b => state.offers.find(o => o.id === b.offerId)?.category)
+          .filter(Boolean)
+      );
+      return state.offers
+        .filter(o => o.mentorId !== memberId && bookedCategories.has(o.category) && getOpenSlotsCount(o) > 0)
+        .slice(0, 3);
+    }
+
+    function getMentorLeaderboard() {
+      return state.members
+        .map(m => {
+          const completedCount = state.bookings.filter(
+            b => b.mentorId === m.id && b.status === "Completed"
+          ).length;
+          const mentorOffers = state.offers.filter(o => o.mentorId === m.id);
+          const allRatings = mentorOffers.flatMap(o => o.ratings);
+          const avgRating = allRatings.length
+            ? (allRatings.reduce((a, b) => a + b, 0) / allRatings.length).toFixed(1)
+            : "—";
+          return { ...m, completedCount, avgRating, offerCount: mentorOffers.length };
+        })
+        .sort((a, b) => b.completedCount - a.completedCount);
+    }
+
+    window.exportLedgerCSV = function () {
+      const memberId = state.activeMemberId;
+      const memberName = getMemberName(memberId);
+      const entries = state.ledger.filter(e => e.memberId === memberId);
+      const header = ["Transaction ID", "Date", "Type", "Session ID", "Details", "Amount (Credits)"];
+      const rows = entries.map(tx => [
+        tx.id,
+        new Date(tx.date).toISOString(),
+        tx.type,
+        tx.sessionId,
+        `"${tx.note.replace(/"/g, '""')}"`,
+        tx.amount
+      ]);
+      const csv = [header.join(","), ...rows.map(r => r.join(","))].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `SkillSwap_Ledger_${memberName.replace(/\s+/g, "_")}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(true, `Exported ${entries.length} ledger transaction(s) for ${memberName} as CSV.`);
+    };
+
+    // =========================================================
+    // UI RENDERING & 3D TILT INTERACTIONS
+    // =========================================================
+
+    let toastTimer = null;
+    function showToast(ok, message, showSessionsBtn = false) {
+      const el = document.getElementById("toast");
+      const icon = document.getElementById("toastIcon");
+      const text = document.getElementById("toastText");
+      const actionBtn = document.getElementById("toastActionBtn");
+      text.textContent = message;
+      icon.textContent = ok ? "✅" : "⛔";
+
+      if (showSessionsBtn) {
+        actionBtn.classList.remove("hidden");
+        actionBtn.onclick = () => {
+          clearToast();
+          switchTab("sessions");
+        };
+      } else {
+        actionBtn.classList.add("hidden");
+      }
+
+      el.className = ok
+        ? "fixed top-24 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-2xl p-4 rounded-2xl border font-semibold text-sm flex items-center justify-between gap-3 shadow-2xl backdrop-blur-md bg-emerald-50/95 dark:bg-emerald-950/95 border-emerald-400 dark:border-emerald-600 text-emerald-900 dark:text-emerald-100"
+        : "fixed top-24 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-2xl p-4 rounded-2xl border font-semibold text-sm flex items-center justify-between gap-3 shadow-2xl backdrop-blur-md bg-rose-50/95 dark:bg-rose-950/95 border-rose-400 dark:border-rose-600 text-rose-900 dark:text-rose-100";
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        clearToast();
+      }, 6500);
+    }
+
+    function clearToast() {
+      clearTimeout(toastTimer);
+      const el = document.getElementById("toast");
+      el.className = "hidden";
+    }
+
+    function formatDateTime(iso) {
+      return new Date(iso).toLocaleString([], {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+
+    function getCategoryBadgeStyle(category) {
+      const map = {
+        Programming: "bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30",
+        Design: "bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300 border-fuchsia-500/30",
+        Languages: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
+        Music: "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30",
+        Academics: "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30"
+      };
+      return map[category] || "bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30";
+    }
+
+    function renderHeaderAndHero() {
+      const select = document.getElementById("memberSelect");
+      select.innerHTML = state.members
+        .map(m => `<option value="${m.id}" ${m.id === state.activeMemberId ? "selected" : ""}>${m.name}</option>`)
+        .join("");
+
+      const bal = getWalletBalance(state.activeMemberId);
+      const activeCount = state.bookings.filter(
+        b => b.learnerId === state.activeMemberId && b.status === "Booked"
+      ).length;
+      const openOffersCount = state.offers.filter(o => getOpenSlotsCount(o) > 0).length;
+
+      const headerBalEl = document.getElementById("headerBalance");
+      if (headerBalEl) headerBalEl.textContent = `${bal} Credits`;
+
+      const greetingEl = document.getElementById("heroMemberGreeting");
+      if (greetingEl) greetingEl.textContent = `Active Member: ${getMemberName(state.activeMemberId)}`;
+
+      const creditsStatEl = document.getElementById("heroCreditsStat");
+      if (creditsStatEl) creditsStatEl.textContent = `${bal} cr`;
+
+      const activeBookingsEl = document.getElementById("heroActiveBookingsStat");
+      if (activeBookingsEl) activeBookingsEl.textContent = `${activeCount} / 3`;
+
+      const openOffersEl = document.getElementById("heroOpenOffersStat");
+      if (openOffersEl) openOffersEl.textContent = `${openOffersCount} / ${state.offers.length}`;
+    }
+
+    function renderMarketplace() {
+      const categories = ["All", ...new Set(state.offers.map(o => o.category))];
+      const levels = ["All", "Beginner", "Intermediate", "Advanced"];
+
+      let list = state.offers.filter(o => {
+        const q = filters.search.toLowerCase();
+        const mentorName = getMemberName(o.mentorId).toLowerCase();
+        const matchesQuery = !q || o.title.toLowerCase().includes(q) || mentorName.includes(q);
+        const matchesCat = filters.category === "All" || o.category === filters.category;
+        const matchesLvl = filters.level === "All" || o.level === filters.level;
+        return matchesQuery && matchesCat && matchesLvl;
+      });
+
+      if (filters.sort === "default") {
+        // Show other mentors' open offers first so users can book immediately; keep own offers visible below to test self-booking block
+        list.sort((a, b) => {
+          const aOwn = a.mentorId === state.activeMemberId ? 1 : 0;
+          const bOwn = b.mentorId === state.activeMemberId ? 1 : 0;
+          return aOwn - bOwn;
+        });
+      }
+      if (filters.sort === "cost-asc") list.sort((a, b) => a.creditCost - b.creditCost);
+      if (filters.sort === "cost-desc") list.sort((a, b) => b.creditCost - a.creditCost);
+      if (filters.sort === "rating-desc") list.sort((a, b) => getAverageRating(b) - getAverageRating(a));
+
+      // Recommended Offers Banner (based on past categories booked)
+      const recs = getRecommendedOffers(state.activeMemberId);
+      const recBanner = recs.length > 0 ? `
+        <div class="mb-5 glass-panel rounded-2xl p-4 border border-indigo-400/30 shadow-sm">
+          <div class="flex items-center justify-between flex-wrap gap-2 mb-2.5">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">
+              ✨ Recommended For You (Based on Your Booking History)
+            </span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            ${recs.map(r => `
+              <div class="rounded-xl p-3 bg-white/70 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold truncate">${r.title}</div>
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400">${r.category} • ${r.creditCost} cr • ${getMemberName(r.mentorId)}</div>
+                </div>
+                <span class="px-2 py-1 rounded-lg text-[11px] font-bold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 shrink-0">
+                  ${getOpenSlotsCount(r)} open
+                </span>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      ` : "";
+
+      const filterBar = `
+        <div class="glass-panel rounded-2xl p-4 mb-6 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="relative">
+            <input type="text" id="searchInput" placeholder="🔍 Search skill or mentor..." value="${filters.search}"
+              class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <select id="categoryFilter" class="px-3.5 py-2.5 rounded-xl text-sm font-medium bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            ${categories.map(c => `<option value="${c}" ${c === filters.category ? "selected" : ""}>Category: ${c}</option>`).join("")}
+          </select>
+          <select id="levelFilter" class="px-3.5 py-2.5 rounded-xl text-sm font-medium bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            ${levels.map(l => `<option value="${l}" ${l === filters.level ? "selected" : ""}>Level: ${l}</option>`).join("")}
+          </select>
+          <select id="sortSelect" class="px-3.5 py-2.5 rounded-xl text-sm font-medium bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="default" ${filters.sort === "default" ? "selected" : ""}>Sort: Featured</option>
+            <option value="cost-asc" ${filters.sort === "cost-asc" ? "selected" : ""}>Credit Cost: Low → High</option>
+            <option value="cost-desc" ${filters.sort === "cost-desc" ? "selected" : ""}>Credit Cost: High → Low</option>
+            <option value="rating-desc" ${filters.sort === "rating-desc" ? "selected" : ""}>Rating: Highest First</option>
+          </select>
+        </div>
+      `;
+
+      if (list.length === 0) {
+        return recBanner + filterBar + `
+          <div class="glass-panel rounded-3xl p-12 text-center">
+            <div class="text-4xl mb-2">🔎</div>
+            <h3 class="font-display text-lg font-bold">No matching skill offers found</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Try resetting your search query or category/level filters.</p>
+          </div>
+        `;
+      }
+
+      const cards = list.map(offer => {
+        const openCount = getOpenSlotsCount(offer);
+        const avg = getAverageRating(offer);
+        const ratingLabel = offer.ratings.length ? `${avg} ★ (${offer.ratings.length})` : "New Offer";
+        const isOwn = offer.mentorId === state.activeMemberId;
+
+        const slotsHtml = offer.slots.map(slot => {
+          const isTaken = Boolean(slot.bookedBy);
+          const isPast = new Date(slot.startTime).getTime() <= Date.now();
+          const unavailable = isTaken || isPast;
+
+          return `
+            <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs ${
+              unavailable
+                ? "bg-slate-100/70 dark:bg-slate-900/50 border-slate-200/70 dark:border-slate-800 text-slate-400"
+                : "bg-white/90 dark:bg-slate-900/90 border-slate-200 dark:border-slate-700/90"
+            }">
+              <span class="font-medium">🕒 ${formatDateTime(slot.startTime)}</span>
+              ${
+                unavailable
+                  ? `<span class="px-2 py-0.5 rounded-md font-bold text-[11px] bg-slate-200/70 dark:bg-slate-800">${isTaken ? "Taken" : "Past"}</span>`
+                  : `<button type="button" onclick="handleBook('${offer.id}', '${slot.id}')"
+                      class="${isOwn ? "px-3 py-1 rounded-lg text-xs font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-rose-600 hover:text-white transition" : "btn-3d px-3 py-1 rounded-lg text-xs font-bold bg-blue-600 text-white"} cursor-pointer">
+                      ${isOwn ? "Your Offer" : "Book"}
+                    </button>`
+              }
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <div class="card-3d craft-card tilt-target glass-panel p-5 flex flex-col justify-between gap-4">
+            <div class="card-3d-inner">
+              <!-- Top Badges -->
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="px-2.5 py-1 rounded-lg text-xs font-bold border ${getCategoryBadgeStyle(offer.category)}">
+                  ${offer.category} • ${offer.level}
+                </span>
+                ${
+                  openCount === 0
+                    ? `<span class="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30">Fully Booked</span>`
+                    : `<span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">${openCount} Open Slot(s)</span>`
+                }
+              </div>
+
+              <!-- Title & Mentor -->
+              <h3 class="font-display text-lg font-bold leading-snug text-slate-900 dark:text-white">
+                ${offer.title}
+              </h3>
+              <div class="flex items-center justify-between mt-2 text-xs text-slate-600 dark:text-slate-300">
+                <span>Mentor: <strong>${getMemberName(offer.mentorId)}</strong> ${isOwn ? '<span class="text-blue-500 font-bold">(You)</span>' : ''}</span>
+                <span class="font-bold text-amber-500">${ratingLabel}</span>
+              </div>
+
+              <!-- 3D Metadata Pill Strip -->
+              <div class="grid grid-cols-2 gap-2 mt-3.5 p-2.5 rounded-2xl bg-slate-100/80 dark:bg-slate-900/80 border border-slate-200/60 dark:border-slate-800 text-xs">
+                <div class="flex items-center gap-1.5">
+                  <span>⏱️</span>
+                  <span class="font-semibold">${offer.duration} mins</span>
+                </div>
+                <div class="flex items-center justify-end gap-1.5">
+                  <span>🪙</span>
+                  <span class="font-extrabold text-blue-600 dark:text-blue-400">${offer.creditCost} Credit${offer.creditCost > 1 ? "s" : ""}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Time Slots -->
+            <div class="card-3d-inner pt-2 border-t border-slate-200/70 dark:border-slate-800">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Upcoming 7-Day Slots</div>
+              <div class="space-y-1.5">${slotsHtml}</div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      return recBanner + filterBar + `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">${cards}</div>`;
+    }
+
+    function renderWallet() {
+      const memberId = state.activeMemberId;
+      const balance = getWalletBalance(memberId);
+      const entries = state.ledger.filter(e => e.memberId === memberId);
+
+      const earned = entries.filter(e => e.amount > 0).reduce((s, e) => s + e.amount, 0);
+      const spent = entries.filter(e => e.amount < 0).reduce((s, e) => s + Math.abs(e.amount), 0);
+
+      const summary = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div class="card-3d tilt-target glass-panel rounded-2xl p-5 shadow-sm">
+            <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Starting Credits</div>
+            <div class="font-display text-3xl font-extrabold mt-1">${STARTING_CREDITS} cr</div>
+            <div class="text-xs text-slate-500 mt-1">Initial member grant</div>
+          </div>
+          <div class="card-3d tilt-target glass-panel rounded-2xl p-5 shadow-sm">
+            <div class="text-xs font-bold uppercase tracking-wider text-emerald-500">Credits In</div>
+            <div class="font-display text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">+${earned} cr</div>
+            <div class="text-xs text-slate-500 mt-1">Earnings &amp; refunds</div>
+          </div>
+          <div class="card-3d tilt-target glass-panel rounded-2xl p-5 shadow-sm">
+            <div class="text-xs font-bold uppercase tracking-wider text-rose-500">Credits Out</div>
+            <div class="font-display text-3xl font-extrabold text-rose-600 dark:text-rose-400 mt-1">-${spent} cr</div>
+            <div class="text-xs text-slate-500 mt-1">Session bookings</div>
+          </div>
+          <div class="card-3d tilt-target rounded-2xl p-5 bg-gradient-to-br from-blue-600 to-indigo-700 text-white shadow-lg">
+            <div class="text-xs font-bold uppercase tracking-wider opacity-85">Reconciled Balance</div>
+            <div class="font-display text-3xl font-extrabold mt-1">${balance} cr</div>
+            <div class="text-xs opacity-85 mt-1">10 + (${earned}) - (${spent}) = ${balance}</div>
+          </div>
+        </div>
+      `;
+
+      const headerRow = `
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h3 class="font-display text-lg font-bold">Complete Credit Ledger — ${getMemberName(memberId)}</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Every credit change is recorded and reconciled automatically.</p>
+          </div>
+          <button onclick="exportLedgerCSV()" class="px-4 py-2 rounded-xl text-xs font-bold glass-panel hover:border-blue-500 transition flex items-center gap-2 cursor-pointer">
+            <span>📥</span> Export Ledger CSV
+          </button>
+        </div>
+      `;
+
+      if (entries.length === 0) {
+        return summary + headerRow + `
+          <div class="glass-panel rounded-3xl p-10 text-center">
+            <div class="text-3xl mb-2">🪙</div>
+            <p class="text-sm font-semibold">No transactions recorded yet.</p>
+            <p class="text-xs text-slate-500 mt-1">You have ${STARTING_CREDITS} starting credits ready to book your first session!</p>
+          </div>
+        `;
+      }
+
+      const rows = entries.map(tx => `
+        <tr class="border-b border-slate-200/70 dark:border-slate-800 hover:bg-slate-100/60 dark:hover:bg-slate-800/40 transition">
+          <td class="py-3.5 px-4 text-xs whitespace-nowrap">${formatDateTime(tx.date)}</td>
+          <td class="py-3.5 px-4">
+            <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${
+              tx.type === "Earning"
+                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                : tx.type === "Refund"
+                ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                : "bg-blue-500/15 text-blue-700 dark:text-blue-300"
+            }">${tx.type}</span>
+          </td>
+          <td class="py-3.5 px-4 font-mono text-xs font-bold">${tx.sessionId}</td>
+          <td class="py-3.5 px-4 text-sm">${tx.note}</td>
+          <td class="py-3.5 px-4 text-right font-display font-extrabold text-sm ${
+            tx.amount >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
+          }">
+            ${tx.amount >= 0 ? "+" + tx.amount : tx.amount} cr
+          </td>
+        </tr>
+      `).join("");
+
+      return summary + headerRow + `
+        <div class="glass-panel rounded-3xl overflow-hidden shadow-md">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-100/80 dark:bg-slate-900/90 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                  <th class="py-3 px-4">Date &amp; Time</th>
+                  <th class="py-3 px-4">Type</th>
+                  <th class="py-3 px-4">Session ID</th>
+                  <th class="py-3 px-4">Description</th>
+                  <th class="py-3 px-4 text-right">Amount</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMySessions() {
+      const myBookings = state.bookings.filter(b => b.learnerId === state.activeMemberId);
+      const leaderboard = getMentorLeaderboard();
+
+      const topBar = `
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div>
+            <h3 class="font-display text-lg font-bold">My Learning Sessions</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Cancel ≥2h ahead for 100% refund, or &lt;2h ahead for 50% rounded down. Rate completed sessions once.</p>
+          </div>
+          <div class="flex items-center gap-1.5 p-1 rounded-xl glass-panel">
+            <button onclick="setSessionsView('list')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              sessionsViewMode === "list" ? "bg-blue-600 text-white" : "text-slate-600 dark:text-slate-300"
+            }">📋 List View</button>
+            <button onclick="setSessionsView('calendar')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              sessionsViewMode === "calendar" ? "bg-blue-600 text-white" : "text-slate-600 dark:text-slate-300"
+            }">🗓️ 7-Day Calendar</button>
+          </div>
+        </div>
+      `;
+
+      let mainSessionsHtml = "";
+
+      if (myBookings.length === 0) {
+        mainSessionsHtml = `
+          <div class="glass-panel rounded-3xl p-10 text-center">
+            <div class="text-4xl mb-2">📚</div>
+            <h4 class="font-display font-bold text-base">No sessions booked yet</h4>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Head over to the Skill Marketplace to reserve your first 1-on-1 slot.</p>
+          </div>
+        `;
+      } else if (sessionsViewMode === "calendar") {
+        // 7-Day Upcoming Schedule View
+        const days = Array.from({ length: 7 }, (_, i) => {
+          const d = new Date(Date.now() + i * 86400000);
+          return d;
+        });
+
+        mainSessionsHtml = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
+            ${days.map(day => {
+              const dayStr = day.toDateString();
+              const dayBookings = myBookings.filter(b => new Date(b.startTime).toDateString() === dayStr);
+              return `
+                <div class="glass-panel rounded-2xl p-3 min-h-[160px] flex flex-col">
+                  <div class="text-xs font-extrabold pb-2 mb-2 border-b border-slate-200/70 dark:border-slate-800 flex justify-between">
+                    <span>${day.toLocaleDateString([], { weekday: "short" })}</span>
+                    <span class="text-blue-600 dark:text-blue-400">${day.getDate()} ${day.toLocaleDateString([], { month: "short" })}</span>
+                  </div>
+                  <div class="space-y-2 flex-1">
+                    ${
+                      dayBookings.length === 0
+                        ? `<div class="text-[11px] text-slate-400 italic pt-4 text-center">No sessions</div>`
+                        : dayBookings.map(b => {
+                            const offer = state.offers.find(o => o.id === b.offerId);
+                            return `
+                              <div class="p-2 rounded-xl text-[11px] border ${
+                                b.status === "Booked"
+                                  ? "bg-blue-500/10 border-blue-500/30"
+                                  : b.status === "Completed"
+                                  ? "bg-emerald-500/10 border-emerald-500/30"
+                                  : "bg-slate-500/10 border-slate-500/20 opacity-60"
+                              }">
+                                <div class="font-bold truncate">${offer ? offer.title : b.id}</div>
+                                <div class="opacity-80 mt-0.5">${new Date(b.startTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} • ${b.status}</div>
+                                ${b.status === "Booked" ? `<button onclick="openWorkshopRoom('${b.id}')" class="mt-1.5 w-full py-1 rounded-lg bg-indigo-600 text-white font-bold text-[10px] hover:bg-indigo-700 cursor-pointer">🎥 Attend Live</button>` : ""}
+                              </div>
+                            `;
+                          }).join("")
+                    }
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+      } else {
+        const rows = myBookings.map(b => {
+          const offer = state.offers.find(o => o.id === b.offerId);
+          const title = offer ? offer.title : "Skill Session";
+
+          let actionHtml = `<span class="text-xs text-slate-400">—</span>`;
+          if (b.status === "Booked") {
+            const hrsLeft = (new Date(b.startTime).getTime() - Date.now()) / 3600000;
+            const refundPreview = hrsLeft >= 2 ? b.creditCost : Math.floor(b.creditCost * 0.5);
+            actionHtml = `
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button onclick="openWorkshopRoom('${b.id}')"
+                  class="btn-3d px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white cursor-pointer">
+                  🎥 Attend Live
+                </button>
+                <button onclick="handleCancel('${b.id}')"
+                  class="btn-3d-danger px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600 text-white cursor-pointer">
+                  Cancel (${refundPreview} cr refund)
+                </button>
+              </div>
+            `;
+          } else if (b.status === "Completed") {
+            if (b.rated) {
+              actionHtml = `<span class="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-300">Rated ✓</span>`;
+            } else {
+              actionHtml = `
+                <div class="flex items-center gap-1.5">
+                  <select id="rate-${b.id}" class="px-2 py-1 rounded-lg text-xs font-bold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600">
+                    <option value="5">5 ★</option>
+                    <option value="4">4 ★</option>
+                    <option value="3">3 ★</option>
+                    <option value="2">2 ★</option>
+                    <option value="1">1 ★</option>
+                  </select>
+                  <button onclick="handleRate('${b.id}')" class="btn-3d px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-600 text-white cursor-pointer">Rate</button>
+                </div>
+              `;
+            }
+          }
+
+          return `
+            <tr class="border-b border-slate-200/70 dark:border-slate-800 hover:bg-slate-100/50 dark:hover:bg-slate-800/40">
+              <td class="py-3.5 px-4 font-mono text-xs font-bold">${b.id}</td>
+              <td class="py-3.5 px-4 font-semibold text-sm">${title}</td>
+              <td class="py-3.5 px-4 text-sm">${getMemberName(b.mentorId)}</td>
+              <td class="py-3.5 px-4 text-xs whitespace-nowrap">${formatDateTime(b.startTime)} (${b.duration}m)</td>
+              <td class="py-3.5 px-4 font-bold text-xs">${b.creditCost} cr</td>
+              <td class="py-3.5 px-4">
+                <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${
+                  b.status === "Booked"
+                    ? "bg-blue-500/15 text-blue-700 dark:text-blue-300"
+                    : b.status === "Completed"
+                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                    : "bg-slate-500/15 text-slate-600 dark:text-slate-400"
+                }">${b.status}</span>
+              </td>
+              <td class="py-3.5 px-4">${actionHtml}</td>
+            </tr>
+          `;
+        }).join("");
+
+        mainSessionsHtml = `
+          <div class="glass-panel rounded-3xl overflow-hidden shadow-md">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-100/80 dark:bg-slate-900/90 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                    <th class="py-3 px-4">Booking ID</th>
+                    <th class="py-3 px-4">Skill</th>
+                    <th class="py-3 px-4">Mentor</th>
+                    <th class="py-3 px-4">Start Time</th>
+                    <th class="py-3 px-4">Credits</th>
+                    <th class="py-3 px-4">Status</th>
+                    <th class="py-3 px-4">Actions</th>
+                  </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      // Top Mentors Leaderboard Bonus Widget
+      const leaderboardHtml = `
+        <div class="mt-8 glass-panel rounded-3xl p-5 shadow-sm">
+          <h4 class="font-display text-base font-bold mb-3 flex items-center gap-2">
+            <span>🏆</span> Top Mentors Leaderboard
+          </h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            ${leaderboard.map((m, idx) => `
+              <div class="rounded-2xl p-3.5 bg-white/75 dark:bg-slate-900/75 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between">
+                <div>
+                  <div class="text-xs font-extrabold text-blue-600 dark:text-blue-400">#${idx + 1} ${m.name}</div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">${m.completedCount} completed • ${m.avgRating} ★</div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+
+      return topBar + mainSessionsHtml + leaderboardHtml;
+    }
+
+    function renderMentorDesk() {
+      const mentorId = state.activeMemberId;
+      const myPublishedOffers = state.offers.filter(o => o.mentorId === mentorId);
+      const incomingBookings = state.bookings
+        .filter(b => b.mentorId === mentorId)
+        .sort((a, b) => new Date(a.startTime) - new Date(b.startTime));
+
+      // Default datetime-local (+3 hours)
+      const defaultSlot = new Date(Date.now() + 3 * 3600000 - new Date().getTimezoneOffset() * 60000)
+        .toISOString()
+        .slice(0, 16);
+
+      const createForm = `
+        <div class="glass-panel rounded-3xl p-6 mb-7 shadow-md">
+          <div class="mb-4">
+            <h3 class="font-display text-lg font-bold">Publish a New Skill Offer</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Add at least one future time slot within the next 7 days (1–5 credits).</p>
+          </div>
+          <form id="createOfferForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="sm:col-span-2">
+              <label for="offerTitle" class="block text-xs font-bold mb-1">Skill Title *</label>
+              <input id="offerTitle" type="text" placeholder="e.g., Three.js & WebGL Shaders Crash Course"
+                class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label for="offerCategory" class="block text-xs font-bold mb-1">Category</label>
+              <select id="offerCategory" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700">
+                <option>Programming</option>
+                <option>Design</option>
+                <option>Languages</option>
+                <option>Music</option>
+                <option>Academics</option>
+              </select>
+            </div>
+            <div>
+              <label for="offerLevel" class="block text-xs font-bold mb-1">Level</label>
+              <select id="offerLevel" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700">
+                <option>Beginner</option>
+                <option>Intermediate</option>
+                <option>Advanced</option>
+              </select>
+            </div>
+            <div>
+              <label for="offerDuration" class="block text-xs font-bold mb-1">Duration</label>
+              <select id="offerDuration" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700">
+                <option value="30">30 minutes</option>
+                <option value="60" selected>60 minutes</option>
+              </select>
+            </div>
+            <div>
+              <label for="offerCost" class="block text-xs font-bold mb-1">Credit Cost (1–5) *</label>
+              <input id="offerCost" type="number" min="1" max="5" value="3"
+                class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700" />
+            </div>
+            <div>
+              <label for="offerSlot1" class="block text-xs font-bold mb-1">Time Slot 1 (Required) *</label>
+              <input id="offerSlot1" type="datetime-local" value="${defaultSlot}"
+                class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700" />
+            </div>
+            <div>
+              <label for="offerSlot2" class="block text-xs font-bold mb-1">Time Slot 2 (Optional)</label>
+              <input id="offerSlot2" type="datetime-local"
+                class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700" />
+            </div>
+            <div class="sm:col-span-2 lg:col-span-4 flex justify-end pt-1">
+              <button type="submit" class="btn-3d px-6 py-2.5 rounded-xl text-sm font-bold bg-blue-600 text-white cursor-pointer">
+                + Publish Skill Offer
+              </button>
+            </div>
+          </form>
+        </div>
+      `;
+
+      // My Published Workshops Section
+      const myWorkshopsHtml = `
+        <div class="mb-7">
+          <div class="mb-3">
+            <h3 class="font-display text-lg font-bold">My Published Workshops (${myPublishedOffers.length})</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">All skill workshops you have created and their live slot availability.</p>
+          </div>
+          ${
+            myPublishedOffers.length === 0
+              ? `<div class="glass-panel rounded-2xl p-6 text-center text-xs text-slate-500">You haven't published any workshops yet. Use the form above to create your first one!</div>`
+              : `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  ${myPublishedOffers.map(offer => {
+                    const openCount = getOpenSlotsCount(offer);
+                    const avg = getAverageRating(offer);
+                    return `
+                      <div class="glass-panel rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-3">
+                        <div>
+                          <div class="flex items-center justify-between gap-2 mb-2">
+                            <span class="px-2 py-0.5 rounded-md text-[11px] font-bold border ${getCategoryBadgeStyle(offer.category)}">${offer.category} • ${offer.level}</span>
+                            <span class="text-xs font-bold text-amber-500">${offer.ratings.length ? avg + " ★" : "New"}</span>
+                          </div>
+                          <h4 class="font-display font-bold text-sm">${offer.title}</h4>
+                          <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                            ${offer.duration} min • <strong>${offer.creditCost} cr</strong> • ${openCount}/${offer.slots.length} slot(s) open
+                          </div>
+                        </div>
+                        <div class="space-y-1 pt-2 border-t border-slate-200/70 dark:border-slate-800">
+                          ${offer.slots.map(s => {
+                            const activeBooking = state.bookings.find(
+                              b => b.offerId === offer.id && b.slotId === s.id && b.status === "Booked"
+                            );
+                            return `
+                              <div class="flex items-center justify-between gap-2 text-[11px]">
+                                <span>🕒 ${formatDateTime(s.startTime)}</span>
+                                <div class="flex items-center gap-1.5">
+                                  <span class="font-bold ${s.bookedBy ? "text-blue-500" : "text-emerald-500"}">
+                                    ${s.bookedBy ? "Booked by " + getMemberName(s.bookedBy) : "Open"}
+                                  </span>
+                                  ${activeBooking ? `<button onclick="openWorkshopRoom('${activeBooking.id}')" class="px-2 py-0.5 rounded-md bg-indigo-600 text-white font-bold text-[10px] hover:bg-indigo-700 cursor-pointer">🎥 Host Live</button>` : ""}
+                                </div>
+                              </div>
+                            `;
+                          }).join("")}
+                        </div>
+                      </div>
+                    `;
+                  }).join("")}
+                </div>`
+          }
+        </div>
+      `;
+
+      if (incomingBookings.length === 0) {
+        return createForm + myWorkshopsHtml + `
+          <div class="glass-panel rounded-3xl p-10 text-center">
+            <div class="text-3xl mb-2">🎓</div>
+            <p class="font-display font-bold text-base">No learner bookings on your offers yet</p>
+            <p class="text-xs text-slate-500 mt-1">Switch to another demo member to book one of your slots, then return here to host or complete it.</p>
+          </div>
+        `;
+      }
+
+      const rows = incomingBookings.map(b => {
+        const offer = state.offers.find(o => o.id === b.offerId);
+        const title = offer ? offer.title : "Skill Session";
+        const hasStarted = Date.now() >= new Date(b.startTime).getTime();
+
+        let actionHtml = `<span class="text-xs text-slate-400">—</span>`;
+        if (b.status === "Booked") {
+          actionHtml = `
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button onclick="openWorkshopRoom('${b.id}')"
+                class="btn-3d px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white cursor-pointer">
+                🎥 Host Live
+              </button>
+              <button onclick="handleComplete('${b.id}')"
+                class="btn-3d px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white cursor-pointer">
+                Mark Completed ${hasStarted ? "✓" : "(Before Start)"}
+              </button>
+            </div>
+          `;
+        }
+
+        return `
+          <tr class="border-b border-slate-200/70 dark:border-slate-800 hover:bg-slate-100/50 dark:hover:bg-slate-800/40">
+            <td class="py-3.5 px-4 font-mono text-xs font-bold">${b.id}</td>
+            <td class="py-3.5 px-4 font-semibold text-sm">${title}</td>
+            <td class="py-3.5 px-4 text-sm">${getMemberName(b.learnerId)}</td>
+            <td class="py-3.5 px-4 text-xs whitespace-nowrap">${formatDateTime(b.startTime)}</td>
+            <td class="py-3.5 px-4 font-bold text-xs">${b.creditCost} cr</td>
+            <td class="py-3.5 px-4">
+              <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${
+                b.status === "Booked"
+                  ? "bg-blue-500/15 text-blue-700 dark:text-blue-300"
+                  : b.status === "Completed"
+                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  : "bg-slate-500/15 text-slate-600 dark:text-slate-400"
+              }">${b.status}</span>
+            </td>
+            <td class="py-3.5 px-4">${actionHtml}</td>
+          </tr>
+        `;
+      }).join("");
+
+      return createForm + myWorkshopsHtml + `
+        <div class="mb-3">
+          <h3 class="font-display text-lg font-bold">Incoming Mentor Bookings (Sorted by Start Time)</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Credits transfer to your wallet only after you mark a Booked session Completed (allowed after start time).</p>
+        </div>
+        <div class="glass-panel rounded-3xl overflow-hidden shadow-md">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-100/80 dark:bg-slate-900/90 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                  <th class="py-3 px-4">Booking ID</th>
+                  <th class="py-3 px-4">Skill</th>
+                  <th class="py-3 px-4">Learner</th>
+                  <th class="py-3 px-4">Start Time</th>
+                  <th class="py-3 px-4">Credits</th>
+                  <th class="py-3 px-4">Status</th>
+                  <th class="py-3 px-4">Action</th>
+                </tr>
+              </thead>
+              <tbody>${rows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function apply3DTiltEffects() {
+      document.querySelectorAll(".tilt-target").forEach(card => {
+        card.addEventListener("mousemove", e => {
+          const rect = card.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          card.style.setProperty("--mouse-x", `${x}px`);
+          card.style.setProperty("--mouse-y", `${y}px`);
+
+          // Do not tilt when hovering interactive controls so button clicks never miss
+          if (e.target.closest("button, select, input, a")) {
+            card.style.transform = "rotateX(0deg) rotateY(0deg) translateY(0px)";
+            return;
+          }
+          const centerX = rect.width / 2;
+          const centerY = rect.height / 2;
+          const rotateX = ((y - centerY) / centerY) * -4.5;
+          const rotateY = ((x - centerX) / centerX) * 4.5;
+          card.style.transform = `rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) translateY(-3px)`;
+        });
+        card.addEventListener("mouseleave", () => {
+          card.style.transform = "rotateX(0deg) rotateY(0deg) translateY(0px)";
+        });
+      });
+    }
+
+    function renderApp() {
+      renderHeaderAndHero();
+      const container = document.getElementById("viewContainer");
+
+      if (activeTab === "marketplace") {
+        container.innerHTML = renderMarketplace();
+        bindMarketplaceEvents();
+      } else if (activeTab === "wallet") {
+        container.innerHTML = renderWallet();
+      } else if (activeTab === "sessions") {
+        container.innerHTML = renderMySessions();
+      } else if (activeTab === "mentor") {
+        container.innerHTML = renderMentorDesk();
+        bindMentorEvents();
+      }
+
+      apply3DTiltEffects();
+    }
+
+    function bindMarketplaceEvents() {
+      const searchInput = document.getElementById("searchInput");
+      if (searchInput) {
+        searchInput.addEventListener("input", e => {
+          filters.search = e.target.value;
+          renderApp();
+          const el = document.getElementById("searchInput");
+          el.focus();
+          el.setSelectionRange(el.value.length, el.value.length);
+        });
+      }
+      const cat = document.getElementById("categoryFilter");
+      if (cat) cat.addEventListener("change", e => { filters.category = e.target.value; renderApp(); });
+
+      const lvl = document.getElementById("levelFilter");
+      if (lvl) lvl.addEventListener("change", e => { filters.level = e.target.value; renderApp(); });
+
+      const srt = document.getElementById("sortSelect");
+      if (srt) srt.addEventListener("change", e => { filters.sort = e.target.value; renderApp(); });
+    }
+
+    function bindMentorEvents() {
+      const form = document.getElementById("createOfferForm");
+      if (!form) return;
+
+      form.addEventListener("submit", e => {
+        e.preventDefault();
+        const s1 = document.getElementById("offerSlot1").value;
+        const s2 = document.getElementById("offerSlot2").value;
+        const slotTimes = [s1, s2].filter(Boolean);
+
+        const res = createOffer({
+          mentorId: state.activeMemberId,
+          title: document.getElementById("offerTitle").value,
+          category: document.getElementById("offerCategory").value,
+          level: document.getElementById("offerLevel").value,
+          duration: document.getElementById("offerDuration").value,
+          creditCost: document.getElementById("offerCost").value,
+          slotTimes
+        });
+
+        showToast(res.ok, res.message);
+        if (res.ok) renderApp();
+      });
+    }
+
+    // Global Action Handlers
+    window.handleBook = function (offerId, slotId) {
+      const res = bookSlot(state.activeMemberId, offerId, slotId);
+      showToast(res.ok, res.message, res.ok);
+      renderApp();
+    };
+
+    window.handleCancel = function (bookingId) {
+      const res = cancelBooking(bookingId, state.activeMemberId);
+      showToast(res.ok, res.message);
+      renderApp();
+    };
+
+    window.handleComplete = function (bookingId) {
+      const res = completeSession(bookingId, state.activeMemberId);
+      showToast(res.ok, res.message);
+      renderApp();
+    };
+
+    window.handleRate = function (bookingId) {
+      const val = document.getElementById("rate-" + bookingId).value;
+      const res = rateSession(bookingId, state.activeMemberId, val);
+      showToast(res.ok, res.message);
+      renderApp();
+    };
+
+    window.setSessionsView = function (mode) {
+      sessionsViewMode = mode;
+      renderApp();
+    };
+
+    // Tab Navigation
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-btn").forEach(b => {
+        if (b.dataset.tab === tabName) {
+          b.className = "tab-btn px-4 py-2.5 rounded-xl text-sm font-bold transition flex items-center gap-2 bg-blue-600 text-white shadow-md";
+        } else {
+          b.className = "tab-btn px-4 py-2.5 rounded-xl text-sm font-bold transition flex items-center gap-2 text-slate-700 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800";
+        }
+      });
+      activeTab = tabName;
+      renderApp();
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        clearToast();
+        switchTab(btn.dataset.tab);
+      });
+    });
+
+    // Member Switcher
+    document.getElementById("memberSelect").addEventListener("change", e => {
+      clearToast();
+      state.activeMemberId = e.target.value;
+      saveState();
+      renderApp();
+    });
+
+    // Reset Demo Data
+    document.getElementById("resetDemoBtn").addEventListener("click", () => {
+      const initial = buildInitialState();
+      saveState(initial);
+      showToast(true, "Demo data restored to initial state (10 credits per member, 12 offers).");
+      renderApp();
+    });
+
+    // Inline Roll Number Persistence
+    const savedRoll = localStorage.getItem(ROLL_KEY) || "2026CSEAI001";
+    document.getElementById("rollNumberText").textContent = savedRoll;
+    document.getElementById("rollInput").value = savedRoll;
+
+    document.getElementById("rollBadgeBtn").addEventListener("click", () => {
+      document.getElementById("rollEditorBar").classList.toggle("hidden");
+      document.getElementById("rollInput").focus();
+    });
+
+    document.getElementById("saveRollBtn").addEventListener("click", () => {
+      const val = document.getElementById("rollInput").value.trim();
+      if (!val) {
+        showToast(false, "Roll number cannot be empty.");
+        return;
+      }
+      localStorage.setItem(ROLL_KEY, val);
+      document.getElementById("rollNumberText").textContent = val;
+      document.getElementById("rollEditorBar").classList.add("hidden");
+      showToast(true, `Roll Number updated to "${val}" and saved!`);
+    });
+
+    document.getElementById("cancelRollBtn").addEventListener("click", () => {
+      document.getElementById("rollEditorBar").classList.add("hidden");
+    });
+
+    // Dark / Light Theme Toggle
+    function initTheme() {
+      const savedTheme = localStorage.getItem(THEME_KEY) || "dark";
+      if (savedTheme === "dark") {
+        document.documentElement.classList.add("dark");
+        document.getElementById("themeIcon").textContent = "☀️";
+      } else {
+        document.documentElement.classList.remove("dark");
+        document.getElementById("themeIcon").textContent = "🌙";
+      }
+    }
+
+    document.getElementById("themeToggleBtn").addEventListener("click", () => {
+      const isDark = document.documentElement.classList.toggle("dark");
+      localStorage.setItem(THEME_KEY, isDark ? "dark" : "light");
+      document.getElementById("themeIcon").textContent = isDark ? "☀️" : "🌙";
+    });
+
+    // =========================================================
+    // NEW MEMBER REGISTRATION & LOGOUT / ACCOUNT SWITCH PORTAL
+    // =========================================================
+
+    function openAccountModal(isLogout = false) {
+      const modal = document.getElementById("accountModal");
+      const title = document.getElementById("accountModalTitle");
+      const subtitle = document.getElementById("accountModalSubtitle");
+      const closeBtn = document.getElementById("closeAccountModalBtn");
+
+      if (isLogout) {
+        title.textContent = "Logged Out — Switch or Join";
+        subtitle.textContent = "Pick an existing member or register a new account with 10 credits.";
+        closeBtn.classList.add("hidden");
+      } else {
+        title.textContent = "Join SkillSwap / Switch Member";
+        subtitle.textContent = "Every new member starts with 10 free time credits.";
+        closeBtn.classList.remove("hidden");
+      }
+
+      const listEl = document.getElementById("accountMembersList");
+      listEl.innerHTML = state.members.map(m => `
+        <button type="button" onclick="selectMemberFromModal('${m.id}')"
+          class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-left text-sm font-semibold border transition cursor-pointer ${
+            m.id === state.activeMemberId && !isLogout
+              ? "bg-blue-500/15 border-blue-500/40 text-blue-700 dark:text-blue-300"
+              : "bg-white/80 dark:bg-slate-900/80 border-slate-200 dark:border-slate-700 hover:border-blue-400"
+          }">
+          <span>👤 ${m.name}</span>
+          <span class="text-xs font-bold text-amber-600 dark:text-amber-400">${getWalletBalance(m.id)} cr</span>
+        </button>
+      `).join("");
+
+      modal.classList.remove("hidden");
+      document.getElementById("newMemberName").value = "";
+    }
+
+    window.selectMemberFromModal = function (memberId) {
+      state.activeMemberId = memberId;
+      saveState();
+      document.getElementById("accountModal").classList.add("hidden");
+      showToast(true, `Signed in as ${getMemberName(memberId)} (${getWalletBalance(memberId)} credits).`);
+      renderApp();
+    };
+
+    document.getElementById("openJoinBtn").addEventListener("click", () => openAccountModal(false));
+    document.getElementById("logoutBtn").addEventListener("click", () => openAccountModal(true));
+    document.getElementById("closeAccountModalBtn").addEventListener("click", () => {
+      document.getElementById("accountModal").classList.add("hidden");
+    });
+
+    document.getElementById("newMemberForm").addEventListener("submit", e => {
+      e.preventDefault();
+      const rawName = document.getElementById("newMemberName").value.trim();
+      if (!rawName) {
+        showToast(false, "Please enter a valid name to join SkillSwap.");
+        return;
+      }
+      const duplicate = state.members.some(m => m.name.toLowerCase() === rawName.toLowerCase());
+      if (duplicate) {
+        showToast(false, `A member named "${rawName}" already exists. Pick them from the list below.`);
+        return;
+      }
+
+      const newMember = {
+        id: "m-" + Date.now(),
+        name: rawName
+      };
+      state.members.push(newMember);
+      state.activeMemberId = newMember.id;
+      saveState();
+
+      document.getElementById("accountModal").classList.add("hidden");
+      showToast(true, `Welcome, ${newMember.name}! Account created with ${STARTING_CREDITS} starting time credits.`);
+      renderApp();
+    });
+
+    document.getElementById("roomNotes").addEventListener("input", e => {
+      if (!activeRoomBookingId) return;
+      const data = getRoomData(activeRoomBookingId);
+      data.notes = e.target.value;
+      saveRoomData(activeRoomBookingId, data);
+    });
+
+    document.getElementById("roomChatForm").addEventListener("submit", e => {
+      e.preventDefault();
+      if (!activeRoomBookingId) return;
+      const input = document.getElementById("roomChatInput");
+      const text = input.value.trim();
+      if (!text) return;
+
+      const data = getRoomData(activeRoomBookingId);
+      data.messages.push({
+        sender: getMemberName(state.activeMemberId),
+        text,
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      });
+      saveRoomData(activeRoomBookingId, data);
+      input.value = "";
+      renderRoomChat(activeRoomBookingId);
+    });
+
+    // =========================================================
+    // DECORATIVE INTERACTIVE THREE.JS 3D SKILL CORE IN HERO
+    // =========================================================
+    function initHero3DScene() {
+      const wrap = document.getElementById("hero3dCanvasWrap");
+      if (!wrap || typeof THREE === "undefined") return;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+      camera.position.z = 4.2;
+
+      const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(144, 144);
+      wrap.innerHTML = "";
+      wrap.appendChild(renderer.domElement);
+
+      // Lights
+      const ambient = new THREE.AmbientLight(0xffffff, 0.75);
+      scene.add(ambient);
+      const dirLight1 = new THREE.DirectionalLight(0x60a5fa, 1.4);
+      dirLight1.position.set(4, 5, 5);
+      scene.add(dirLight1);
+      const dirLight2 = new THREE.DirectionalLight(0xe879f9, 1.1);
+      dirLight2.position.set(-4, -3, 3);
+      scene.add(dirLight2);
+
+      const group = new THREE.Group();
+      scene.add(group);
+
+      // Inner Glowing Crystal Icosahedron
+      const coreGeo = new THREE.IcosahedronGeometry(1.05, 0);
+      const coreMat = new THREE.MeshStandardMaterial({
+        color: 0x4f46e5,
+        emissive: 0x1d4ed8,
+        emissiveIntensity: 0.45,
+        roughness: 0.2,
+        metalness: 0.75,
+        flatShading: true
+      });
+      const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+      group.add(coreMesh);
+
+      // Wireframe Halo Shell
+      const wireGeo = new THREE.IcosahedronGeometry(1.22, 1);
+      const wireMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.35
+      });
+      const wireMesh = new THREE.Mesh(wireGeo, wireMat);
+      group.add(wireMesh);
+
+      // Orbiting Golden Time-Credit Torus Ring
+      const ringGeo = new THREE.TorusGeometry(1.52, 0.06, 16, 64);
+      const ringMat = new THREE.MeshStandardMaterial({
+        color: 0xfbbf24,
+        emissive: 0xb45309,
+        emissiveIntensity: 0.3,
+        metalness: 0.85,
+        roughness: 0.2
+      });
+      const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+      ringMesh.rotation.x = Math.PI / 3;
+      group.add(ringMesh);
+
+      // Drag to Rotate Interaction
+      let isDragging = false;
+      let prevX = 0;
+      let prevY = 0;
+
+      wrap.addEventListener("mousedown", e => {
+        isDragging = true;
+        prevX = e.clientX;
+        prevY = e.clientY;
+      });
+      window.addEventListener("mouseup", () => { isDragging = false; });
+      window.addEventListener("mousemove", e => {
+        if (!isDragging) return;
+        const dx = e.clientX - prevX;
+        const dy = e.clientY - prevY;
+        group.rotation.y += dx * 0.015;
+        group.rotation.x += dy * 0.015;
+        prevX = e.clientX;
+        prevY = e.clientY;
+      });
+
+      function animateHero3D() {
+        requestAnimationFrame(animateHero3D);
+        if (!isDragging) {
+          group.rotation.y += 0.01;
+          group.rotation.x = Math.sin(Date.now() * 0.0012) * 0.22;
+        }
+        ringMesh.rotation.z += 0.018;
+        wireMesh.rotation.y -= 0.006;
+        renderer.render(scene, camera);
+      }
+      animateHero3D();
+    }
+
+    initTheme();
+    initHero3DScene();
+
+    // Rotate Header Light Color Every 1 Second
+    (function initHeaderRotatingBeacon() {
+      const palette = [
+        { hex: "#3b82f6", glow: "rgba(59, 130, 246, 0.65)" },
+        { hex: "#10b981", glow: "rgba(16, 185, 129, 0.65)" },
+        { hex: "#f59e0b", glow: "rgba(245, 158, 11, 0.65)" },
+        { hex: "#ec4899", glow: "rgba(236, 72, 153, 0.65)" },
+        { hex: "#8b5cf6", glow: "rgba(139, 92, 246, 0.65)" },
+        { hex: "#06b6d4", glow: "rgba(6, 182, 212, 0.65)" }
+      ];
+      let idx = 0;
+      const applyColor = () => {
+        const c = palette[idx % palette.length];
+        document.documentElement.style.setProperty("--beacon-color", c.hex);
+        document.documentElement.style.setProperty("--beacon-glow", c.glow);
+        idx++;
+      };
+      applyColor();
+      setInterval(applyColor, 1000);
+    })();
+
+    renderApp();
+  </script>
+</body>
+</html>
